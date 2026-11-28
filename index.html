@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เซ็นเซอร์นับสินค้า</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: เครื่องมือหน้างาน ชัด ตรง อ่านไกลได้
+   IDEA: แผงควบคุมเซ็นเซอร์ข้างสายพาน
+   PICTURE: ภาพกล้องสด + เส้นตรวจจับ + ตัวเลขนับใหญ่
+   COLOUR/TYPE: กราไฟต์ เหลืองเซฟตี้ เขียวสัญญาณ / IBM Plex Sans Thai
+   LAYOUT: กล้องซ้าย ตัวนับขวา, ล่างเป็นตารางสรุปและบันทึก */
+:root{color-scheme:light dark;--bg:light-dark(#eceae5,#141414);--panel:light-dark(#fff,#1e1e1e);--ink:light-dark(#151515,#f1f1ee);--mute:light-dark(#666,#9a9a96);--line:light-dark(#d6d3cc,#333);--acc:#f5c400;--ok:#1fa35b;--bad:#d2372b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;gap:12px;padding:14px max(3vw,14px);background:#151515;color:#f1f1ee;border-bottom:4px solid var(--acc)}
+header h1{font-size:22px;margin:0;line-height:1.1}
+header .st{margin-left:auto;font-size:14px;display:flex;align-items:center;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%;background:#555}.dot.on{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+main{padding:16px max(3vw,14px);display:grid;gap:16px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);max-width:1400px;margin:0 auto}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.stage{position:relative;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:4/3}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.stage .empty{position:absolute;inset:0;display:grid;place-items:center;color:#aaa;text-align:center;padding:20px}
+.flash{position:absolute;inset:0;border:6px solid var(--ok);opacity:0;pointer-events:none;transition:opacity .4s}
+.flash.go{opacity:1;transition:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+button,select,input{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#151515;font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select,input[type=text]{min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+label{font-size:14px;color:var(--mute)}
+.btnf{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:16px;cursor:pointer}
+.ctl{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:8px;align-items:center;margin-top:8px}
+.ctl output{font-family:"IBM Plex Mono",monospace;font-size:14px;text-align:right}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.big{font-size:clamp(64px,10vw,112px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.last{margin-top:6px;font-size:18px;min-height:1.6em}
+.meter{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin-top:10px}
+.meter i{display:block;height:100%;width:0;background:var(--acc)}
+h2{font-size:17px;margin:0 0 8px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+code,.mono{font-family:"IBM Plex Mono",monospace;font-size:13px;overflow-wrap:anywhere}
+.scroll{max-height:320px;overflow:auto}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.wide{grid-column:1/-1}
+.cols{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#151515;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.flash{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>เซ็นเซอร์นับสินค้า</h1>
+  <div class="st"><span class="dot" id="dot"></span><span id="stat">หยุดอยู่</span></div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="stage" id="stage">
+      <video id="vid" playsinline muted></video>
+      <canvas id="ov"></canvas>
+      <div class="empty" id="empty">กด “ถ่ายวิดีโอ” (มือถือ) หรือ “เลือกไฟล์วิดีโอ”<br>ถ้าเปิดไฟล์นี้ในเบราว์เซอร์โดยตรง ใช้ “เปิดกล้อง” แบบสดได้<br>แล้วตั้งเส้นตรวจจับให้ขวางทางที่สินค้าวิ่งผ่าน</div>
+      <div class="flash" id="flash"></div>
+    </div>
+    <div class="row">
+      <button class="pri" id="bStart">เปิดกล้อง</button>
+      <button id="bStop">หยุด</button>
+      <select id="cam" aria-label="เลือกกล้อง"><option value="">กล้องเริ่มต้น</option></select>
+      <label class="btnf" for="rec">ถ่ายวิดีโอ</label><input type="file" id="rec" accept="video/*" capture="environment" hidden>
+      <label class="btnf" for="file">เลือกไฟล์วิดีโอ</label><input type="file" id="file" accept="video/*" hidden>
+    </div>
+    <div class="row">
+      <label for="mode">โหมดนับ</label>
+      <select id="mode">
+        <option value="both">ตรวจการเคลื่อนผ่าน + อ่านบาร์โค้ด</option>
+        <option value="motion">ตรวจการเคลื่อนผ่านอย่างเดียว</option>
+        <option value="code">อ่านบาร์โค้ด/QR อย่างเดียว</option>
+      </select>
+      <label for="axis">แนวเส้น</label>
+      <select id="axis"><option value="v">แนวตั้ง (ของวิ่งซ้าย↔ขวา)</option><option value="h">แนวนอน (ของวิ่งบน↕ล่าง)</option></select>
+    </div>
+    <div class="ctl"><label for="pos">ตำแหน่งเส้น</label><input type="range" id="pos" min="5" max="95" value="50"><output id="oPos">50%</output></div>
+    <div class="ctl"><label for="band">ความกว้างโซน</label><input type="range" id="band" min="2" max="30" value="8"><output id="oBand">8%</output></div>
+    <div class="ctl"><label for="sens">ความไว</label><input type="range" id="sens" min="1" max="60" value="12"><output id="oSens">12%</output></div>
+    <div class="ctl"><label for="gap">เว้นระยะขั้นต่ำ</label><input type="range" id="gap" min="100" max="3000" step="100" value="600"><output id="oGap">0.6s</output></div>
+    <p class="note">ความไว = สัดส่วนพิกเซลในโซนที่ต้องเปลี่ยนจึงถือว่ามีของผ่าน · เว้นระยะ = กันนับซ้ำชิ้นเดียว · บาร์โค้ดที่อ่านได้ภายใน 3 วินาทีก่อนของผ่านเส้น จะถูกผูกกับชิ้นนั้น</p>
+  </section>
+
+  <section class="card">
+    <label>นับรวมทั้งหมด</label>
+    <div class="big" id="total">0</div>
+    <div class="last" id="last">—</div>
+    <label>กิจกรรมในโซนตรวจจับ</label>
+    <div class="meter"><i id="meter"></i></div>
+    <div class="row">
+      <button id="bSim">จำลองชิ้นผ่าน</button>
+      <button id="bUndo">ยกเลิกล่าสุด</button>
+      <button id="bReset">ล้างทั้งหมด</button>
+      <button id="bCsv">ส่งออก CSV</button>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="beep" checked> เสียงบี๊บ</label>
+      <span class="note" id="codeSup" style="margin:0"></span>
+    </div>
+    <h2 style="margin-top:16px">สรุปตามสินค้า</h2>
+    <div class="scroll" style="max-height:260px"><table><thead><tr><th>สินค้า</th><th>รหัส</th><th class="n">จำนวน</th></tr></thead><tbody id="sum"></tbody></table></div>
+  </section>
+
+  <section class="wide cols">
+    <div class="card">
+      <h2>บันทึกการผ่าน</h2>
+      <div class="scroll"><table><thead><tr><th>#</th><th>เวลา</th><th>สินค้า</th><th>รหัส</th><th>ที่มา</th></tr></thead><tbody id="log"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>ทะเบียนสินค้า (รหัส → ชื่อ)</h2>
+      <form id="fCat" class="row" style="margin-top:0">
+        <input type="text" id="cCode" placeholder="รหัสบาร์โค้ด" required style="flex:1 1 140px">
+        <input type="text" id="cName" placeholder="ชื่อสินค้า" required style="flex:2 1 160px">
+        <button class="pri">เพิ่ม</button>
+      </form>
+      <div class="scroll" style="max-height:240px"><table><tbody id="cat"></tbody></table></div>
+      <p class="note">รหัสที่อ่านได้แต่ยังไม่อยู่ในทะเบียนจะแสดงเป็นรหัสดิบ กดชื่อในตารางสรุปเพื่อเติมชื่อได้</p>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const vid=$('vid'),ov=$('ov'),octx=ov.getContext('2d');
+const work=document.createElement('canvas'),wctx=work.getContext('2d',{willReadFrequently:true});
+const WW=160,WH=120;work.width=WW;work.height=WH;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+let stream=null,running=false,prev=null,active=false,quiet=0,lastCount=0,peak=0;
+let lastCode=null;            // {value,format,t,used}
+const seen={};                // code -> last seen time (โหมดบาร์โค้ด)
+let events=store.get('ps_events',[]);
+let catalog=store.get('ps_catalog',{"8850999320007":"น้ำดื่ม 600 มล.","8851959132074":"นมกล่อง UHT"});
+const cfg=store.get('ps_cfg',{});
+['mode','axis','pos','band','sens','gap'].forEach(k=>{if(cfg[k]!=null)$(k).value=cfg[k]});
+
+/* ---------- บาร์โค้ด ---------- */
+let detector=null;
+if('BarcodeDetector' in window){
+  BarcodeDetector.getSupportedFormats().then(f=>{detector=new BarcodeDetector({formats:f});$('codeSup').textContent='อ่านได้: '+f.length+' รูปแบบ (EAN, QR ฯลฯ)'}).catch(()=>{});
+}else{$('codeSup').textContent='เบราว์เซอร์นี้ไม่มี BarcodeDetector — อ่านได้เฉพาะ QR (ใช้ Chrome/Edge บน Android หรือ macOS เพื่ออ่านบาร์โค้ดเส้น)'}
+const qrC=document.createElement('canvas'),qrX=qrC.getContext('2d',{willReadFrequently:true});
+let scanning=false,lastScan=0;
+async function scan(now){
+  if(scanning||now-lastScan<180||$('mode').value==='motion')return;
+  scanning=true;lastScan=now;
+  try{
+    let hits=[];
+    if(detector){hits=(await detector.detect(vid)).map(b=>({value:b.rawValue,format:b.format,box:b.boundingBox}))}
+    else if(window.jsQR&&vid.videoWidth){
+      const w=Math.min(640,vid.videoWidth),h=Math.round(w*vid.videoHeight/vid.videoWidth);
+      qrC.width=w;qrC.height=h;qrX.drawImage(vid,0,0,w,h);
+      const r=jsQR(qrX.getImageData(0,0,w,h).data,w,h);
+      if(r){const s=vid.videoWidth/w,xs=r.location;hits=[{value:r.data,format:'qr',box:{x:xs.topLeftCorner.x*s,y:xs.topLeftCorner.y*s,width:(xs.bottomRightCorner.x-xs.topLeftCorner.x)*s,height:(xs.bottomRightCorner.y-xs.topLeftCorner.y)*s}}]}
+    }
+    for(const h of hits){onCode(h,now)}
+    boxes=hits.map(h=>({...h,t:now}));
+  }catch(e){}
+  scanning=false;
+}
+let boxes=[];
+function onCode(h,now){
+  if(!lastCode||lastCode.value!==h.value||now-lastCode.t>3000)lastCode={value:h.value,format:h.format,t:now,used:false};
+  else lastCode.t=now;
+  if($('mode').value==='code'){
+    const gap=+$('gap').value, ls=seen[h.value];
+    if(ls==null||now-ls>gap)count({code:h.value,src:'บาร์โค้ด'});
+    seen[h.value]=now;
+  }
+}
+
+/* ---------- ตรวจการเคลื่อนผ่าน ---------- */
+function bandRect(){
+  const p=$('pos').value/100,b=$('band').value/100;
+  return $('axis').value==='v'
+    ?{x:Math.max(0,p-b/2),y:0,w:b,h:1}
+    :{x:0,y:Math.max(0,p-b/2),w:1,h:b};
+}
+function motion(now){
+  wctx.drawImage(vid,0,0,WW,WH);
+  const r=bandRect(),x0=Math.floor(r.x*WW),y0=Math.floor(r.y*WH),w=Math.max(1,Math.min(WW-x0,Math.round(r.w*WW))),h=Math.max(1,Math.min(WH-y0,Math.round(r.h*WH)));
+  const d=wctx.getImageData(x0,y0,w,h).data,n=w*h,g=new Uint8Array(n);
+  for(let i=0;i<n;i++)g[i]=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;
+  let frac=0;
+  if(prev&&prev.length===n){let c=0;for(let i=0;i<n;i++)if(Math.abs(g[i]-prev[i])>22)c++;frac=c/n}
+  prev=g;
+  $('meter').style.width=Math.min(100,frac*100/Math.max(.01,$('sens').value/100)*50)+'%';
+  if($('mode').value==='code')return;
+  const thr=$('sens').value/100;
+  if(frac>thr){if(!active){active=true;peak=0}quiet=0;peak=Math.max(peak,frac)}
+  else if(active&&frac<thr*.5){
+    if(++quiet>=4){active=false;quiet=0;
+      if(now-lastCount>=+$('gap').value){
+        let code=null;
+        if($('mode').value==='both'&&lastCode&&!lastCode.used&&now-lastCode.t<3000){code=lastCode.value;lastCode.used=true}
+        count({code,src:code?'ผ่านเส้น+บาร์โค้ด':'ผ่านเส้น'});
+      }
+    }
+  }
+}
+
+/* ---------- วาด overlay ---------- */
+function draw(now){
+  const W=ov.clientWidth,H=ov.clientHeight,dpr=devicePixelRatio||1;
+  if(ov.width!==W*dpr||ov.height!==H*dpr){ov.width=W*dpr;ov.height=H*dpr}
+  octx.setTransform(dpr,0,0,dpr,0,0);octx.clearRect(0,0,W,H);
+  if(!vid.videoWidth)return;
+  const s=Math.min(W/vid.videoWidth,H/vid.videoHeight),vw=vid.videoWidth*s,vh=vid.videoHeight*s,ox=(W-vw)/2,oy=(H-vh)/2;
+  const r=bandRect();
+  octx.fillStyle=active?'rgba(31,163,91,.35)':'rgba(245,196,0,.22)';
+  octx.fillRect(ox+r.x*vw,oy+r.y*vh,r.w*vw,r.h*vh);
+  octx.strokeStyle=active?'#1fa35b':'#f5c400';octx.lineWidth=3;octx.setLineDash([10,6]);octx.beginPath();
+  const p=$('pos').value/100;
+  if($('axis').value==='v'){octx.moveTo(ox+p*vw,oy);octx.lineTo(ox+p*vw,oy+vh)}else{octx.moveTo(ox,oy+p*vh);octx.lineTo(ox+vw,oy+p*vh)}
+  octx.stroke();octx.setLineDash([]);
+  octx.font='600 15px "IBM Plex Sans Thai",sans-serif';
+  for(const b of boxes){if(now-b.t>600)continue;
+    const x=ox+b.box.x*s,y=oy+b.box.y*s;octx.strokeStyle='#1fa35b';octx.strokeRect(x,y,b.box.width*s,b.box.height*s);
+    const t=catalog[b.value]||b.value;const tw=octx.measureText(t).width+10;
+    octx.fillStyle='#1fa35b';octx.fillRect(x,Math.max(0,y-24),tw,22);octx.fillStyle='#fff';octx.fillText(t,x+5,Math.max(16,y-8));
+  }
+}
+
+function loop(now){
+  if(!running)return;
+  if(vid.readyState>=2){motion(now);scan(now);draw(now)}
+  requestAnimationFrame(loop);
+}
+
+/* ---------- นับ & แสดงผล ---------- */
+let actx=null;
+function beep(){if(!$('beep').checked)return;try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=1250;g.gain.value=.08;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.08)}catch{}}
+function count({code=null,src}){
+  lastCount=performance.now();
+  events.push({t:Date.now(),code,src});
+  store.set('ps_events',events);
+  beep();const f=$('flash');f.classList.add('go');setTimeout(()=>f.classList.remove('go'),60);
+  render();
+}
+const nameOf=c=>c?(catalog[c]||'(ไม่มีชื่อ)'):'ไม่ทราบสินค้า';
+const fmt=t=>new Date(t).toLocaleTimeString('th-TH',{hour12:false});
+function render(){
+  $('total').textContent=events.length.toLocaleString('th-TH');
+  const e=events[events.length-1];
+  $('last').textContent=e?`ล่าสุด ${fmt(e.t)} · ${nameOf(e.code)}${e.code?' ('+e.code+')':''}`:'—';
+  const agg={};for(const x of events){const k=x.code||'';agg[k]=(agg[k]||0)+1}
+  $('sum').innerHTML=Object.entries(agg).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<tr><td>${k&&!catalog[k]?`<button data-name="${esc(k)}" style="min-height:32px;padding:0 8px">ตั้งชื่อ</button>`:esc(nameOf(k))}</td><td><code>${esc(k||'—')}</code></td><td class="n">${n}</td></tr>`).join('')||'<tr><td colspan="3" class="note">ยังไม่มีการนับ</td></tr>';
+  $('log').innerHTML=events.slice(-300).map((x,i,a)=>`<tr><td class="n">${events.length-a.length+i+1}</td><td class="n">${fmt(x.t)}</td><td>${esc(nameOf(x.code))}</td><td><code>${esc(x.code||'—')}</code></td><td>${esc(x.src)}</td></tr>`).reverse().join('')||'<tr><td colspan="5" class="note">ยังไม่มีการนับ</td></tr>';
+  $('cat').innerHTML=Object.entries(catalog).map(([c,n])=>`<tr><td><code>${esc(c)}</code></td><td>${esc(n)}</td><td class="n"><button data-del="${esc(c)}" style="min-height:32px;padding:0 10px" aria-label="ลบ">ลบ</button></td></tr>`).join('')||'<tr><td class="note">ยังไม่มีสินค้า</td></tr>';
+}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2000)}
+
+/* ---------- แหล่งวิดีโอ ---------- */
+function setRun(on,label){running=on;$('dot').classList.toggle('on',on);$('stat').textContent=label;$('empty').style.display=on?'none':'grid';if(on){prev=null;requestAnimationFrame(loop)}}
+async function listCams(){
+  try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');const cur=$('cam').value;
+    $('cam').innerHTML='<option value="">กล้องเริ่มต้น (หลัง)</option>'+ds.map((d,i)=>`<option value="${esc(d.deviceId)}">${esc(d.label||'กล้อง '+(i+1))}</option>`).join('');$('cam').value=cur}catch{}
+}
+async function start(){
+  stop();
+  if(!navigator.mediaDevices?.getUserMedia){toast('เบราว์เซอร์นี้เปิดกล้องไม่ได้ — ลองเลือกไฟล์วิดีโอ');return}
+  try{
+    const id=$('cam').value;
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:id?{deviceId:{exact:id},width:{ideal:1280}}:{facingMode:{ideal:'environment'},width:{ideal:1280}}});
+    vid.srcObject=stream;vid.removeAttribute('src');await vid.play();setRun(true,'กำลังตรวจจับ (กล้อง)');listCams();
+    try{wake=await navigator.wakeLock?.request('screen')}catch{}
+  }catch(e){toast('ที่นี่เปิดกล้องสดไม่ได้ — กด “ถ่ายวิดีโอ” แทน');setRun(false,'หยุดอยู่')}
+}
+let wake=null;
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&stream&&(!wake||wake.released))try{wake=await navigator.wakeLock?.request('screen')}catch{}});
+function stop(){try{wake?.release();wake=null}catch{}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}vid.pause();setRun(false,'หยุดอยู่')}
+$('bStart').onclick=start;$('bStop').onclick=stop;$('cam').onchange=()=>{if(stream)start()};
+const onVid=e=>{const f=e.target.files[0];if(!f)return;stop();vid.srcObject=null;vid.src=URL.createObjectURL(f);vid.loop=false;vid.onended=()=>{setRun(false,'วิดีโอจบแล้ว');toast('วิเคราะห์ครบ: นับได้ '+events.length+' ชิ้น')};vid.play().then(()=>setRun(true,'กำลังตรวจจับ (ไฟล์)')).catch(()=>toast('เล่นไฟล์ไม่ได้'))};
+$('file').onchange=onVid;$('rec').onchange=onVid;
+
+/* ---------- ปุ่ม & ตั้งค่า ---------- */
+const outs={pos:v=>v+'%',band:v=>v+'%',sens:v=>v+'%',gap:v=>(v/1000).toFixed(1)+'s'};
+function sync(){for(const k in outs)$('o'+k[0].toUpperCase()+k.slice(1)).textContent=outs[k]($(k).value);
+  store.set('ps_cfg',Object.fromEntries(['mode','axis','pos','band','sens','gap'].map(k=>[k,$(k).value])));prev=null}
+['mode','axis','pos','band','sens','gap'].forEach(k=>$(k).addEventListener('input',sync));sync();
+$('bSim').onclick=()=>count({code:lastCode&&performance.now()-lastCode.t<3000?lastCode.value:null,src:'จำลอง'});
+$('bUndo').onclick=()=>{if(events.pop()){store.set('ps_events',events);render();toast('ยกเลิกรายการล่าสุดแล้ว')}};
+let resetArm=0;
+$('bReset').onclick=()=>{if(Date.now()-resetArm>3000){resetArm=Date.now();$('bReset').textContent='กดอีกครั้งเพื่อยืนยัน';setTimeout(()=>$('bReset').textContent='ล้างทั้งหมด',3000);return}
+  events=[];store.set('ps_events',events);render();$('bReset').textContent='ล้างทั้งหมด';resetArm=0;toast('ล้างข้อมูลแล้ว')};
+let dl=null;try{window.claude?.use('downloads').then(d=>dl=d)}catch{}
+$('bCsv').onclick=async()=>{
+  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+  const rows=[['ลำดับ','วันเวลา','รหัส','สินค้า','ที่มา'],...events.map((e,i)=>[i+1,new Date(e.t).toLocaleString('th-TH',{hour12:false}),e.code||'',nameOf(e.code),e.src])];
+  const txt='\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),fn='product-count-'+new Date().toISOString().slice(0,10)+'.csv';
+  if(dl){try{await dl.save({filename:fn,data:txt});return}catch(e){}}
+  try{await navigator.clipboard.writeText(txt);toast('คัดลอก CSV แล้ว')}catch{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'}));a.download=fn;a.click()}
+};
+$('fCat').onsubmit=e=>{e.preventDefault();const c=$('cCode').value.trim(),n=$('cName').value.trim();if(!c||!n)return;catalog[c]=n;store.set('ps_catalog',catalog);$('cCode').value=$('cName').value='';render()};
+document.addEventListener('click',e=>{
+  const d=e.target.closest('[data-del]');if(d){delete catalog[d.dataset.del];store.set('ps_catalog',catalog);render()}
+  const n=e.target.closest('[data-name]');if(n){$('cCode').value=n.dataset.name;$('cName').focus()}
+});
+document.addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;if(e.key===' '){e.preventDefault();$('bSim').click()}});
+render();listCams();
+}
+</script>
+</body>
+</html>

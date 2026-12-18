@@ -10,9 +10,9 @@
 <style>
 /* VOICE: เครื่องมือหน้างาน ชัด ตรง อ่านไกลได้
    IDEA: แผงควบคุมเซ็นเซอร์ข้างสายพาน
-   PICTURE: ภาพกล้องสด + กรอบล็อกสินค้า + เส้นนับ + ตัวเลขใหญ่
-   COLOUR/TYPE: กราไฟต์ เหลืองเซฟตี้ เขียวสัญญาณ / IBM Plex Sans Thai
-   LAYOUT: กล้องซ้าย ตัวนับ+ปุ่มสินค้าขวา, ล่างเป็นบันทึก */
+   PICTURE: ภาพกล้องสด + พื้นที่ตรวจจับ + กรอบล็อกสินค้า + ตัวเลขใหญ่
+   COLOUR/TYPE: กราไฟต์ เหลืองเซฟตี้ เขียวสัญญาณ แดงเตือน / IBM Plex Sans Thai
+   LAYOUT: กล้องซ้าย ตัวนับ+สินค้าขวา, ล่างเป็นบันทึก ประวัติ ตั้งค่า */
 :root{color-scheme:light dark;--bg:light-dark(#eceae5,#141414);--panel:light-dark(#fff,#1e1e1e);--ink:light-dark(#151515,#f1f1ee);--mute:light-dark(#666,#9a9a96);--line:light-dark(#d6d3cc,#333);--acc:#f5c400;--ok:#1fa35b;--bad:#d2372b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -20,14 +20,20 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex San
 header{display:flex;align-items:center;gap:12px;padding:12px max(3vw,14px);background:#151515;color:#f1f1ee;border-bottom:4px solid var(--acc)}
 header h1{font-size:21px;margin:0;line-height:1.1}
 header .st{margin-left:auto;font-size:14px;display:flex;align-items:center;gap:8px}
-header .fps{font-family:"IBM Plex Mono",monospace;font-size:13px;color:#aaa}
+.mono{font-family:"IBM Plex Mono",monospace;font-size:13px}
+header .mono{color:#aaa}
 .dot{width:12px;height:12px;border-radius:50%;background:#555}.dot.on{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.alert{display:none;padding:10px max(3vw,14px);font-weight:700;color:#fff}
+.alert.on{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.alert.bad{background:var(--bad)}.alert.good{background:var(--ok)}
+.alert button{min-height:36px;background:#fff;color:#151515;border:0}
 main{padding:14px max(3vw,14px);display:grid;gap:14px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);max-width:1400px;margin:0 auto}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
 .stage{position:relative;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:4/3}
 .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.stage .empty{position:absolute;inset:0;display:grid;place-items:center;color:#aaa;text-align:center;padding:20px}
+.stage canvas.draw{cursor:crosshair;touch-action:none}
+.stage .empty{position:absolute;inset:0;display:grid;place-items:center;color:#aaa;text-align:center;padding:20px;pointer-events:none}
 .flash{position:absolute;inset:0;border:6px solid var(--ok);opacity:0;pointer-events:none;transition:opacity .35s}
 .flash.go{opacity:1;transition:none}
 .teachbar{position:absolute;left:0;right:0;top:0;background:var(--acc);color:#151515;font-weight:700;padding:6px 12px;display:none;font-size:15px}
@@ -37,50 +43,66 @@ button,select,input{font:inherit;font-size:16px}
 button,.btnf{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 button.pri{background:var(--acc);border-color:var(--acc);color:#151515;font-weight:700}
 button.on{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:700}
-button:focus-visible,select:focus-visible,input:focus-visible,.btnf:focus-within{outline:3px solid var(--acc);outline-offset:2px}
-select,input[type=text]{min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,.btnf:focus-within,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select,input[type=text],input[type=number],input[type=url]{min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+input[type=number]{width:7em}
 label{font-size:14px;color:var(--mute)}
 .ctl{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.4em;gap:8px;align-items:center;margin-top:6px}
 .ctl output{font-family:"IBM Plex Mono",monospace;font-size:14px;text-align:right}
 input[type=range]{width:100%;accent-color:var(--acc)}
 .big{font-size:clamp(64px,10vw,112px);font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
-.last{margin-top:6px;font-size:18px;min-height:1.6em}
+.last{margin-top:6px;font-size:17px;min-height:1.6em}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.stats div{border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.stats b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.stats span{font-size:13px;color:var(--mute)}
+.bar{height:12px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.bar.done i{background:var(--ok)}
 h2{font-size:17px;margin:14px 0 8px}
 .prods{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .prod{border:2px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:4px}
-.prod.lock{border-color:var(--acc)}
-.prod.hit{border-color:var(--ok)}
+.prod.lock{border-color:var(--acc)}.prod.hit{border-color:var(--ok)}
 .prod b{font-size:17px;overflow-wrap:anywhere}
 .prod .n{font-size:30px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
 .prod .meta{font-size:12px;color:var(--mute)}
 .prod .acts{display:flex;gap:4px;flex-wrap:wrap}
 .prod .acts button{min-height:34px;padding:0 8px;font-size:14px}
 table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+th,td{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td img{width:64px;height:48px;object-fit:cover;border-radius:4px;cursor:zoom-in;display:block}
 code{font-family:"IBM Plex Mono",monospace;font-size:13px;overflow-wrap:anywhere}
-.scroll{max-height:320px;overflow:auto}
+pre{overflow-x:auto;background:light-dark(#f4f2ee,#111);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:13px;line-height:1.4}
+.scroll{max-height:360px;overflow:auto}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 .wide{grid-column:1/-1}
-.cols{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
-details summary{cursor:pointer;font-weight:600;min-height:32px}
-.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#151515;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+.cols{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+details.card>summary{cursor:pointer;font-weight:700;font-size:17px;min-height:32px;list-style-position:inside}
+ol{padding-left:1.3em;margin:6px 0}ol li{margin:3px 0}
+dialog{border:0;border-radius:10px;padding:8px;background:var(--panel);max-width:min(96vw,800px)}
+dialog img{display:block;max-width:100%;border-radius:6px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#151515;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9;max-width:92vw}
 .toast.on{opacity:1}
-@media(prefers-reduced-motion:reduce){.flash{transition:none}}
+@media(max-width:600px){.stats b{font-size:20px}table{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.flash,.bar i{transition:none}}
 </style>
 </head>
 <body>
 <header>
   <h1>เซ็นเซอร์นับสินค้า</h1>
-  <div class="st"><span class="fps" id="fps"></span><span class="dot" id="dot"></span><span id="stat">หยุดอยู่</span></div>
+  <div class="st"><span class="mono" id="fps"></span><span class="dot" id="dot"></span><span id="stat">หยุดอยู่</span></div>
 </header>
+<div class="alert bad" id="alIdle"><span id="alIdleT"></span><button id="alIdleX">รับทราบ</button></div>
+<div class="alert good" id="alTarget"><span id="alTargetT"></span><button id="alTargetX">ปิด</button></div>
 
 <main>
   <section class="card">
     <div class="stage">
       <video id="vid" playsinline muted></video>
       <canvas id="ov"></canvas>
-      <div class="empty" id="empty">กด “เปิดกล้อง” แล้ววางกล้องให้นิ่ง<br>เลื่อนเส้นสีเหลืองให้ขวางทางที่สินค้าวิ่งผ่าน</div>
+      <div class="empty" id="empty">กด “เปิดกล้อง” แล้ววางกล้องให้นิ่ง<br>กด “วาดพื้นที่” ลากกรอบเฉพาะสายพาน แล้วเลื่อนเส้นสีเหลืองให้ขวางทางสินค้า</div>
       <div class="teachbar" id="teachbar"></div>
       <div class="flash" id="flash"></div>
     </div>
@@ -92,25 +114,37 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
       <label class="btnf" for="file">ไฟล์วิดีโอ</label><input type="file" id="file" accept="video/*" hidden>
     </div>
     <div class="row">
-      <label for="axis">เส้นนับ</label>
-      <select id="axis"><option value="v">แนวตั้ง (ของวิ่งซ้าย↔ขวา)</option><option value="h">แนวนอน (ของวิ่งบน↕ล่าง)</option></select>
+      <button id="bRoi">วาดพื้นที่ตรวจจับ</button>
+      <button id="bRoiClr">ใช้ทั้งภาพ</button>
+      <select id="axis" aria-label="แนวเส้น"><option value="v">เส้นแนวตั้ง (ของวิ่งซ้าย↔ขวา)</option><option value="h">เส้นแนวนอน (ของวิ่งบน↕ล่าง)</option></select>
       <select id="dir" aria-label="ทิศทางที่นับ"><option value="any">นับทั้งสองทิศ</option><option value="fwd">นับเฉพาะ → / ↓</option><option value="back">นับเฉพาะ ← / ↑</option></select>
       <select id="mode" aria-label="แหล่งข้อมูล"><option value="both">กล้อง + บาร์โค้ด</option><option value="motion">กล้องอย่างเดียว</option><option value="code">บาร์โค้ดอย่างเดียว</option></select>
     </div>
     <div class="ctl"><label for="pos">ตำแหน่งเส้น</label><input type="range" id="pos" min="5" max="95" value="50"><output id="oPos"></output></div>
     <div class="ctl"><label for="sens">ความไว</label><input type="range" id="sens" min="1" max="10" value="6"><output id="oSens"></output></div>
     <div class="ctl"><label for="size">ขนาดสินค้าขั้นต่ำ</label><input type="range" id="size" min="1" max="40" value="3"><output id="oSize"></output></div>
-    <div class="ctl"><label for="gap">กันนับซ้ำ</label><input type="range" id="gap" min="0" max="2000" step="50" value="250"><output id="oGap"></output></div>
-    <p class="note">กรอบเขียวคือสินค้าที่ระบบล็อกอยู่ นับทันทีที่จุดกลางของกรอบข้ามเส้น · ถ้านับเกินให้ลดความไวหรือเพิ่มขนาดขั้นต่ำ · ถ้านับขาดให้ทำกลับกัน</p>
+    <div class="ctl"><label for="gap">เว้นระยะขั้นต่ำ</label><input type="range" id="gap" min="0" max="2000" step="50" value="0"><output id="oGap"></output></div>
+    <div class="row">
+      <label><input type="checkbox" id="split" checked> แยกนับชิ้นที่วิ่งติดกัน (เทียบความยาวปกติ)</label>
+      <span class="note" id="unitInfo" style="margin:0"></span>
+    </div>
+    <p class="note">ระบบติดตามสินค้าได้หลายชิ้นพร้อมกัน แต่ละชิ้นนับครั้งเดียวตอนจุดกลางข้ามเส้น · พื้นที่นอกกรอบจะถูกมองข้าม (มือคน คนเดินผ่าน) · ถ้านับเกินให้ลดความไวหรือเพิ่มขนาดขั้นต่ำ ถ้านับขาดให้ทำกลับกัน</p>
   </section>
 
   <section class="card">
-    <label>นับรวมทั้งหมด</label>
+    <label id="lotLabel">ล็อตปัจจุบัน</label>
     <div class="big" id="total">0</div>
     <div class="last" id="last">—</div>
+    <div class="stats">
+      <div><b id="rate">0</b><span>ชิ้น/นาที (1 นาทีล่าสุด)</span></div>
+      <div><b id="avg">0</b><span>เฉลี่ยทั้งล็อต /นาที</span></div>
+      <div><b id="today">0</b><span>รวมวันนี้</span></div>
+    </div>
+    <div class="bar" id="tBar" hidden><i id="tFill"></i></div>
+    <div class="note" id="tText" hidden></div>
     <div class="row">
       <button id="bUndo">ยกเลิกล่าสุด</button>
-      <button id="bReset">ล้างยอด</button>
+      <button id="bLot">เริ่มล็อตใหม่</button>
       <button id="bCsv">ส่งออก CSV</button>
       <label><input type="checkbox" id="beep" checked> บี๊บ</label>
     </div>
@@ -120,27 +154,73 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
       <input type="text" id="pName" placeholder="ชื่อสินค้าใหม่" required style="flex:1 1 150px" maxlength="40">
       <button class="pri">เพิ่ม + สอน</button>
     </form>
-    <p class="note">กด “สอน” แล้วส่งสินค้านั้นผ่านเส้น 2–3 ครั้ง ระบบจะจำสีและรูปทรงไว้ แล้วติดชื่อให้เองครั้งต่อไป · กด “ล็อก” ถ้าตอนนี้วิ่งสินค้าชนิดเดียว ทุกชิ้นจะนับเป็นสินค้านั้น</p>
+    <p class="note">“สอน” แล้วส่งสินค้าผ่านเส้น 2–3 ครั้ง ระบบจำสี รูปทรง และขนาด แล้วติดชื่อให้เอง · “ล็อก” เมื่อวิ่งสินค้าชนิดเดียว</p>
     <div class="prods" id="prods" style="margin-top:10px"></div>
   </section>
 
   <section class="wide cols">
     <div class="card">
-      <h2 style="margin-top:0">บันทึกการผ่าน</h2>
-      <div class="scroll"><table><thead><tr><th>#</th><th>เวลา</th><th>สินค้า</th><th>ที่มา</th></tr></thead><tbody id="log"></tbody></table></div>
+      <h2 style="margin-top:0">บันทึกการผ่าน (กดรูปเพื่อขยาย)</h2>
+      <div class="scroll"><table><thead><tr><th>#</th><th>รูป</th><th>เวลา</th><th>สินค้า</th><th>ที่มา</th></tr></thead><tbody id="log"></tbody></table></div>
     </div>
     <div class="card">
-      <h2 style="margin-top:0">บาร์โค้ด → ชื่อสินค้า</h2>
-      <form id="fCat" class="row" style="margin-top:0">
+      <h2 style="margin-top:0">ประวัติ</h2>
+      <label>ล็อตที่ผ่านมา</label>
+      <div class="scroll" style="max-height:200px"><table><thead><tr><th>ล็อต</th><th>เวลา</th><th class="n">รวม</th></tr></thead><tbody id="lots"></tbody></table></div>
+      <label style="display:block;margin-top:12px">รายวัน (60 วันล่าสุด)</label>
+      <div class="scroll" style="max-height:220px"><table><thead><tr><th>วันที่</th><th>แยกตามสินค้า</th><th class="n">รวม</th></tr></thead><tbody id="days"></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="wide cols">
+    <details class="card" open>
+      <summary>การแจ้งเตือนและการทำงานต่อเนื่อง</summary>
+      <div class="row"><label for="target">เป้าต่อล็อต (ชิ้น, 0 = ไม่ตั้ง)</label><input type="number" id="target" min="0" step="1" value="0"></div>
+      <div class="row"><label for="idle">เตือนไลน์หยุดเมื่อไม่มีของผ่าน (นาที, 0 = ปิด)</label><input type="number" id="idle" min="0" step="0.5" value="0"></div>
+      <div class="row"><label><input type="checkbox" id="auto"> เปิดกล้องอัตโนมัติเมื่อเปิดหน้านี้ (หลังไฟดับ/รีสตาร์ท)</label></div>
+      <p class="note">ถ้ากล้องหลุดหรือภาพค้างเกิน 5 วินาที ระบบจะเชื่อมกล้องใหม่ให้เอง · หน้าจอจะไม่ดับเองขณะนับ · เก็บบันทึกละเอียด 5,000 รายการล่าสุด ยอดรายวันเก็บถาวร</p>
+    </details>
+
+    <details class="card">
+      <summary>ส่งยอดเข้า Google Sheets <span class="note" id="syncSt"></span></summary>
+      <ol>
+        <li>สร้าง Google Sheets ใหม่ → เมนู <b>ส่วนขยาย → Apps Script</b></li>
+        <li>ลบโค้ดเดิม วางโค้ดด้านล่าง แล้วกดบันทึก</li>
+        <li>กด <b>ทำให้ใช้งานได้ → การทำให้ใช้งานได้รายการใหม่</b> → ประเภท <b>เว็บแอป</b> → ผู้มีสิทธิ์เข้าถึง <b>ทุกคน</b> → ทำให้ใช้งานได้ (อนุญาตสิทธิ์ตามที่ขึ้น)</li>
+        <li>คัดลอก URL เว็บแอป (ลงท้าย /exec) มาวางช่องด้านล่าง แล้วกด “ส่งทดสอบ”</li>
+      </ol>
+      <div class="row" style="justify-content:space-between"><label>โค้ด Apps Script</label><button id="bCopyGas" style="min-height:36px">คัดลอกโค้ด</button></div>
+<pre id="gas">function doPost(e) {
+  var data = JSON.parse(e.postData.contents);
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName('Log') || ss.insertSheet('Log');
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(['เวลา','วันที่','เครื่อง','ล็อต','สินค้า','รหัส','ที่มา','จำนวน']);
+  }
+  var rows = data.rows || [];
+  if (rows.length) {
+    sh.getRange(sh.getLastRow() + 1, 1, rows.length, 8).setValues(rows);
+  }
+  return ContentService.createTextOutput('ok');
+}</pre>
+      <div class="row"><input type="url" id="sUrl" placeholder="https://script.google.com/macros/s/…/exec" style="flex:1 1 260px"></div>
+      <div class="row"><label for="sDev">ชื่อเครื่อง/จุดนับ</label><input type="text" id="sDev" placeholder="เช่น ไลน์ 1" maxlength="30" style="flex:1 1 140px"><button id="bTest">ส่งทดสอบ</button></div>
+      <p class="note">ยอดจะส่งทุก ~10 วินาที ถ้าเน็ตหลุดจะเก็บคิวไว้แล้วส่งให้ทีหลัง · กด “ยกเลิกล่าสุด” จะส่งแถวจำนวน −1 ไปหักยอด · ในชีตใช้ Pivot table สรุปตาม วันที่/สินค้า/จำนวน ได้เลย</p>
+    </details>
+
+    <details class="card">
+      <summary>บาร์โค้ด → ชื่อสินค้า</summary>
+      <form id="fCat" class="row">
         <input type="text" id="cCode" placeholder="รหัสบาร์โค้ด" required style="flex:1 1 140px">
         <input type="text" id="cName" placeholder="ชื่อสินค้า" required style="flex:2 1 160px">
         <button class="pri">เพิ่ม</button>
       </form>
       <div class="scroll" style="max-height:220px"><table><tbody id="cat"></tbody></table></div>
       <p class="note" id="codeSup"></p>
-    </div>
+    </details>
   </section>
 </main>
+<dialog id="dlg"><img id="dlgImg" alt="ภาพตอนนับ"><div class="row" style="justify-content:space-between"><span id="dlgT" class="note" style="margin:0"></span><button id="dlgX">ปิด</button></div></dialog>
 <div class="toast" id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
@@ -149,89 +229,118 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 const $=id=>document.getElementById(id);
 const vid=$('vid'),ov=$('ov'),octx=ov.getContext('2d');
 const work=document.createElement('canvas'),wctx=work.getContext('2d',{willReadFrequently:true});
-const WW=160,WH=120,CS=8,GW=WW/CS,GH=WH/CS;work.width=WW;work.height=WH;
+const WW=160,WH=120,CS=8,GW=WW/CS,GH=WH/CS,N=WW*WH;work.width=WW;work.height=WH;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-const UNKNOWN='ไม่ทราบสินค้า';
+const UNKNOWN='ไม่ทราบสินค้า',MAXEV=5000;
+const dkey=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtT=t=>new Date(t).toLocaleTimeString('th-TH',{hour12:false});
+const fmtDT=t=>new Date(t).toLocaleString('th-TH',{hour12:false,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const stamp=t=>{const d=new Date(t);return dkey(t)+' '+d.toTimeString().slice(0,8)};
 
-let stream=null,running=false,lastCount=0,obj=null,track={side:0,seen:0};
-let events=store.get('ps_events',[]);
-let products=store.get('ps_products',[]);          // {id,name,sig:[16],n}
+/* ---------- สถานะที่เก็บไว้ ---------- */
+let events=store.get('ps_ev3',[]);
+let products=store.get('ps_products',[]);
 let catalog=store.get('ps_catalog',{});
-let teachId=null,lockId=null,hitId=null,hitT=0;
-const CFG=['axis','dir','mode','pos','sens','size','gap'];
-const cfg=store.get('ps_cfg2',{});CFG.forEach(k=>{if(cfg[k]!=null)$(k).value=cfg[k]});
+let lot=store.get('ps_lot',null)||{name:'ล็อต 1',start:Date.now(),total:0,by:{}};
+let lots=store.get('ps_lots',[]);
+let daily=store.get('ps_daily',{});
+let queue=store.get('ps_queue',[]);
+let snaps=store.get('ps_snaps',[]);
+let lens=store.get('ps_lens',[]);
+const CFG=['axis','dir','mode','pos','sens','size','gap','target','idle','sUrl','sDev'];
+const CHK=['split','beep','auto'];
+const cfg=store.get('ps_cfg3',{});
+CFG.forEach(k=>{if(cfg[k]!=null)$(k).value=cfg[k]});CHK.forEach(k=>{if(cfg[k]!=null)$(k).checked=cfg[k]});
+let roi=cfg.roi||{x:0,y:0,w:1,h:1};
+const saveCfg=()=>store.set('ps_cfg3',{...Object.fromEntries(CFG.map(k=>[k,$(k).value])),...Object.fromEntries(CHK.map(k=>[k,$(k).checked])),roi});
 const saveP=()=>store.set('ps_products',products);
-const nameOfEvent=e=>e.name||(e.code&&catalog[e.code])||e.code||UNKNOWN;
+const saveAll=()=>{store.set('ps_ev3',events);store.set('ps_lot',lot);store.set('ps_daily',daily);store.set('ps_queue',queue)};
 
-/* ---------- ตรวจจับสินค้า: ลบพื้นหลัง → ตารางเซลล์ → ก้อนใหญ่สุด ---------- */
-const N=WW*WH,cellOn=new Uint8Array(GW*GH),seenC=new Uint8Array(GW*GH),fg=new Uint8Array(N);
+/* ---------- พื้นที่ตรวจจับ ---------- */
+const roiCell=new Uint8Array(GW*GH);
+function buildRoi(){for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const cx=(x+.5)/GW,cy=(y+.5)/GH;roiCell[y*GW+x]=cx>=roi.x&&cx<=roi.x+roi.w&&cy>=roi.y&&cy<=roi.y+roi.h?1:0}}
+buildRoi();
+
+/* ---------- ตรวจจับ: ลบพื้นหลัง → เซลล์ → ก้อน ---------- */
+const cellOn=new Uint8Array(GW*GH),seenC=new Uint8Array(GW*GH),fg=new Uint8Array(N);
 let bg=null;
 function detect(img){
   const d=img.data,thr=75-$('sens').value*6;
-  if(!bg){bg=new Float32Array(N*3);for(let i=0;i<N;i++){bg[i*3]=d[i*4];bg[i*3+1]=d[i*4+1];bg[i*3+2]=d[i*4+2]}return null}
+  if(!bg){bg=new Float32Array(N*3);for(let i=0;i<N;i++){bg[i*3]=d[i*4];bg[i*3+1]=d[i*4+1];bg[i*3+2]=d[i*4+2]}return[]}
   for(let i=0;i<N;i++){const r=Math.abs(d[i*4]-bg[i*3]),g=Math.abs(d[i*4+1]-bg[i*3+1]),b=Math.abs(d[i*4+2]-bg[i*3+2]);fg[i]=Math.max(r,g,b)>thr?1:0}
-  cellOn.fill(0);
+  cellOn.fill(0);let on=0;
   for(let cy=0;cy<GH;cy++)for(let cx=0;cx<GW;cx++){
     let c=0;for(let y=cy*CS;y<cy*CS+CS;y++){const o=y*WW+cx*CS;for(let x=0;x<CS;x++)c+=fg[o+x]}
-    if(c>CS*CS*.25)cellOn[cy*GW+cx]=1;
+    if(c>CS*CS*.25){cellOn[cy*GW+cx]=1;on++}
   }
-  // อัปเดตพื้นหลัง: ส่วนที่ว่างปรับเร็ว ส่วนที่มีของปรับช้ามาก (ของที่วางนิ่งนานจะกลืนเป็นพื้นหลัง)
   for(let i=0;i<N;i++){const cell=((i/WW/CS)|0)*GW+(((i%WW)/CS)|0),a=cellOn[cell]?.003:.06;
     bg[i*3]+=(d[i*4]-bg[i*3])*a;bg[i*3+1]+=(d[i*4+1]-bg[i*3+1])*a;bg[i*3+2]+=(d[i*4+2]-bg[i*3+2])*a}
-  // ไฟ/กล้องปรับแสงทั้งภาพ → รีเซ็ตพื้นหลัง
-  let on=0;for(const v of cellOn)on+=v;if(on>GW*GH*.8){bg=null;return null}
-  seenC.fill(0);let best=null;
+  if(on>GW*GH*.8){bg=null;return[]}            // ไฟ/กล้องปรับแสงทั้งภาพ
+  for(let i=0;i<GW*GH;i++)if(!roiCell[i])cellOn[i]=0;
+  seenC.fill(0);const blobs=[],minC=+$('size').value;
   for(let i=0;i<GW*GH;i++){if(!cellOn[i]||seenC[i])continue;
     const q=[i],cells=[];seenC[i]=1;
     while(q.length){const k=q.pop();cells.push(k);const kx=k%GW,ky=(k/GW)|0;
-      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const x=kx+dx,y=ky+dy;if(x<0||y<0||x>=GW||y>=GH)continue;const j=y*GW+x;if(cellOn[j]&&!seenC[j]){seenC[j]=1;q.push(j)}}}
-    if(!best||cells.length>best.length)best=cells;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const x=kx+dx,y=ky+dy;if(x<0||y<0||x>=GW||y>=GH)continue;const j=y*GW+x;if(cellOn[j]&&!seenC[j]){seenC[j]=1;q.push(j)}}}
+    if(cells.length<minC)continue;
+    let x0=GW,y0=GH,x1=0,y1=0,sx=0,sy=0;
+    for(const k of cells){const x=k%GW,y=(k/GW)|0;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);sx+=x;sy+=y}
+    blobs.push({x:x0/GW,y:y0/GH,w:(x1-x0+1)/GW,h:(y1-y0+1)/GH,cx:(sx/cells.length+.5)/GW,cy:(sy/cells.length+.5)/GH,cells,d});
   }
-  if(!best||best.length<+$('size').value)return null;
-  let x0=GW,y0=GH,x1=0,y1=0,sx=0,sy=0;
-  for(const k of best){const x=k%GW,y=(k/GW)|0;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);sx+=x;sy+=y}
-  return{x:x0/GW,y:y0/GH,w:(x1-x0+1)/GW,h:(y1-y0+1)/GH,cx:(sx/best.length+.5)/GW,cy:(sy/best.length+.5)/GH,sig:signature(d,best)};
+  return blobs;
 }
-// ลายเซ็นสีจากพิกเซลของสินค้าเท่านั้น: 12 ช่องเฉดสี + 4 ช่องความสว่าง (สีหม่น/ขาว/ดำ)
-function signature(d,cells){
-  const h=new Array(16).fill(0);let t=0;
-  for(const k of cells){const cx=(k%GW)*CS,cy=((k/GW)|0)*CS;
+// ลายเซ็น: 12 เฉดสี + 4 ความสว่าง จากพิกเซลสินค้า + สัดส่วน + ขนาด
+function signature(b){
+  const d=b.d,h=new Array(16).fill(0);let t=0;
+  for(const k of b.cells){const cx=(k%GW)*CS,cy=((k/GW)|0)*CS;
     for(let y=cy;y<cy+CS;y+=2)for(let x=cx;x<cx+CS;x+=2){const p=y*WW+x;if(!fg[p])continue;
-      const i=p*4,r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),v=mx/255,s=mx?(mx-mn)/mx:0;
+      const i=p*4,r=d[i],g=d[i+1],bl=d[i+2],mx=Math.max(r,g,bl),mn=Math.min(r,g,bl),v=mx/255,s=mx?(mx-mn)/mx:0;
       if(s<.25||v<.18)h[12+Math.min(3,(v*4)|0)]++;
-      else{let hu=mx===r?(g-b)/(mx-mn):mx===g?2+(b-r)/(mx-mn):4+(r-g)/(mx-mn);hu=(hu*60+360)%360;h[(hu/30)%12|0]++}
+      else{let hu=mx===r?(g-bl)/(mx-mn):mx===g?2+(bl-r)/(mx-mn):4+(r-g)/(mx-mn);hu=(hu*60+360)%360;h[((hu/30)|0)%12]++}
       t++}}
-  return h.map(v=>t?v/t:0);
+  const c=h.map(v=>t?v/t:0);
+  return{c,ar:Math.log2(Math.max(.05,b.w*4/3)/Math.max(.05,b.h)),sz:Math.sqrt(b.cells.length/(GW*GH))};
 }
-function classify(sig){
-  let best=null,bd=9;
-  for(const p of products){if(!p.sig)continue;let dd=0;for(let i=0;i<16;i++)dd+=Math.abs(sig[i]-p.sig[i]);if(dd<bd){bd=dd;best=p}}
-  return best&&bd<.75?best:null;
-}
-function learn(p,sig){if(!p.sig){p.sig=sig.slice();p.n=1}else{const n=Math.min(p.n,15);p.sig=p.sig.map((v,i)=>(v*n+sig[i])/(n+1));p.n++}saveP()}
+function dist(a,b){let d=0;for(let i=0;i<16;i++)d+=Math.abs(a.c[i]-b.c[i]);return d+Math.abs(a.ar-b.ar)*.35+Math.abs(a.sz-b.sz)*1.5}
+function classify(sig){let best=null,bd=9;for(const p of products){if(!p.sig?.c)continue;const dd=dist(sig,p.sig);if(dd<bd){bd=dd;best=p}}return best&&bd<.85?best:null}
+function learn(p,sig){if(!p.sig?.c){p.sig={c:sig.c.slice(),ar:sig.ar,sz:sig.sz};p.n=1}else{const n=Math.min(p.n,15),m=(a,b)=>(a*n+b)/(n+1);p.sig={c:p.sig.c.map((v,i)=>m(v,sig.c[i])),ar:m(p.sig.ar,sig.ar),sz:m(p.sig.sz,sig.sz)};p.n++}saveP()}
 
-function step(now){
-  wctx.drawImage(vid,0,0,WW,WH);
-  const img=wctx.getImageData(0,0,WW,WH);
-  obj=detect(img);
-  if(obj){obj.guess=teachId?products.find(p=>p.id===teachId):lockId?products.find(p=>p.id===lockId):classify(obj.sig)}
-  if($('mode').value==='code')return;
-  if(!obj){if(now-track.seen>350)track.side=0;return}
-  const c=$('axis').value==='v'?obj.cx:obj.cy,pos=$('pos').value/100;
-  let side=track.side;
-  if(c<pos-.015)side=-1;else if(c>pos+.015)side=1;else if(!side)side=c<pos?-1:1;
-  const dirOk=$('dir').value==='any'||($('dir').value==='fwd'?track.side===-1:track.side===1);
-  if(track.side&&side!==track.side&&dirOk&&now-lastCount>=+$('gap').value)onCross(now);
-  track.side=side;track.seen=now;
+/* ---------- ติดตามหลายชิ้น ---------- */
+let tracks=[],nextTid=1,lastCount=0;
+let teachId=null,lockId=null,hitId=null,hitT=0;
+const unitLen=()=>{if(lens.length<5)return 0;const s=[...lens].sort((a,b)=>a-b);return s[s.length>>1]};
+function sideOf(c,prev){const p=$('pos').value/100;return c<p-.015?-1:c>p+.015?1:(prev||(c<p?-1:1))}
+function trackStep(blobs,now){
+  const ax=$('axis').value==='v',dir=$('dir').value;
+  const free=new Set(blobs.map((_,i)=>i));
+  for(const t of tracks){
+    let bi=-1,bd=.22;
+    for(const i of free){const b=blobs[i],dd=Math.hypot(b.cx-t.cx,b.cy-t.cy);if(dd<bd){bd=dd;bi=i}}
+    if(bi<0)continue;free.delete(bi);const b=blobs[bi];
+    const side=sideOf(ax?b.cx:b.cy,t.side);
+    if(!t.counted&&t.side&&side!==t.side&&(dir==='any'||(dir==='fwd'?t.side===-1:t.side===1))&&now-lastCount>=+$('gap').value){t.counted=true;onCross(t,b,now)}
+    Object.assign(t,{cx:b.cx,cy:b.cy,side,last:now,b});
+    t.f=(t.f||0)+1;if(t.f%4===0||!t.guess)t.guess=guessFor(b);
+  }
+  for(const i of free){const b=blobs[i];tracks.push({id:nextTid++,cx:b.cx,cy:b.cy,side:sideOf(ax?b.cx:b.cy,0),last:now,b,counted:false,f:0,guess:guessFor(b)})}
+  tracks=tracks.filter(t=>now-t.last<400);
 }
-function onCross(now){
+function guessFor(b){if(teachId)return products.find(p=>p.id===teachId);if(lockId)return products.find(p=>p.id===lockId);return classify(signature(b))}
+function onCross(t,b,now){
+  const ax=$('axis').value==='v',len=ax?b.w:b.h,u=unitLen();
+  let qty=1;
+  if(!teachId){
+    if($('split').checked&&u&&len/u>=1.6)qty=Math.min(6,Math.round(len/u));
+    else{lens.push(len);if(lens.length>30)lens.shift();store.set('ps_lens',lens)}
+  }
   let name=UNKNOWN,code=null,src='กล้อง',p=null;
   if($('mode').value==='both'&&lastCode&&!lastCode.used&&now-lastCode.t<2500){code=lastCode.value;lastCode.used=true;name=catalog[code]||code;src='บาร์โค้ด'}
-  else if(teachId){p=products.find(x=>x.id===teachId);if(p){learn(p,obj.sig);name=p.name;src='สอน ('+p.n+')';updTeach()}}
+  else if(teachId){p=products.find(x=>x.id===teachId);if(p){learn(p,signature(b));name=p.name;src='สอน ('+p.n+')';updTeach()}}
   else if(lockId){p=products.find(x=>x.id===lockId);if(p){name=p.name;src='ล็อก'}}
-  else if(obj.guess){p=obj.guess;name=p.name;src='จำได้'}
-  count({name,code,src,pid:p?.id});
+  else{p=classify(signature(b));if(p){name=p.name;src='จำได้'}}
+  if(qty>1)src+=` · ติดกัน ×${qty}`;
+  count({name,code,src,pid:p?.id},qty,b);
 }
 
 /* ---------- บาร์โค้ด ---------- */
@@ -252,7 +361,7 @@ async function scan(now){
     }
     for(const h of hits){
       if(!lastCode||lastCode.value!==h.value||now-lastCode.t>2500)lastCode={value:h.value,t:now,used:false};else lastCode.t=now;
-      if($('mode').value==='code'){const ls=seenCode[h.value];if(ls==null||now-ls>Math.max(800,+$('gap').value))count({name:catalog[h.value]||h.value,code:h.value,src:'บาร์โค้ด'});seenCode[h.value]=now}
+      if($('mode').value==='code'){const ls=seenCode[h.value];if(ls==null||now-ls>Math.max(800,+$('gap').value))count({name:catalog[h.value]||h.value,code:h.value,src:'บาร์โค้ด'},1,null);seenCode[h.value]=now}
     }
     boxes=hits.map(h=>({...h,t:now}));
   }catch{}
@@ -260,87 +369,179 @@ async function scan(now){
 }
 
 /* ---------- วาด ---------- */
+let drawing=null;
+function vrect(){const W=ov.clientWidth,H=ov.clientHeight,vw0=vid.videoWidth||640,vh0=vid.videoHeight||480,s=Math.min(W/vw0,H/vh0);return{W,H,s,vw:vw0*s,vh:vh0*s,ox:(W-vw0*s)/2,oy:(H-vh0*s)/2}}
 function draw(now){
-  const W=ov.clientWidth,H=ov.clientHeight,dpr=devicePixelRatio||1;
+  const dpr=devicePixelRatio||1,R=vrect(),{W,H,vw,vh,ox,oy,s}=R;
   if(ov.width!==Math.round(W*dpr)||ov.height!==Math.round(H*dpr)){ov.width=Math.round(W*dpr);ov.height=Math.round(H*dpr)}
   octx.setTransform(dpr,0,0,dpr,0,0);octx.clearRect(0,0,W,H);
-  if(!vid.videoWidth)return;
-  const s=Math.min(W/vid.videoWidth,H/vid.videoHeight),vw=vid.videoWidth*s,vh=vid.videoHeight*s,ox=(W-vw)/2,oy=(H-vh)/2,p=$('pos').value/100,flash=now-lastCount<300;
+  if(!vid.videoWidth&&!drawing)return;
+  const r=drawing||roi,rx=ox+r.x*vw,ry=oy+r.y*vh,rw=r.w*vw,rh=r.h*vh;
+  octx.fillStyle='rgba(0,0,0,.5)';octx.fillRect(ox,oy,vw,ry-oy);octx.fillRect(ox,ry+rh,vw,oy+vh-ry-rh);octx.fillRect(ox,ry,rx-ox,rh);octx.fillRect(rx+rw,ry,ox+vw-rx-rw,rh);
+  octx.strokeStyle=drawing?'#fff':'rgba(255,255,255,.7)';octx.lineWidth=2;octx.strokeRect(rx,ry,rw,rh);
+  const p=$('pos').value/100,flash=now-lastCount<300;
   octx.strokeStyle=flash?'#1fa35b':'#f5c400';octx.lineWidth=flash?6:3;octx.setLineDash([12,6]);octx.beginPath();
-  if($('axis').value==='v'){octx.moveTo(ox+p*vw,oy);octx.lineTo(ox+p*vw,oy+vh)}else{octx.moveTo(ox,oy+p*vh);octx.lineTo(ox+vw,oy+p*vh)}
+  if($('axis').value==='v'){octx.moveTo(ox+p*vw,ry);octx.lineTo(ox+p*vw,ry+rh)}else{octx.moveTo(rx,oy+p*vh);octx.lineTo(rx+rw,oy+p*vh)}
   octx.stroke();octx.setLineDash([]);
-  octx.font='700 16px "IBM Plex Sans Thai",sans-serif';
-  const label=(x,y,t,c)=>{const tw=octx.measureText(t).width+12;y=Math.max(24,y);octx.fillStyle=c;octx.fillRect(x,y-24,tw,24);octx.fillStyle='#fff';octx.fillText(t,x+6,y-7)};
-  if(obj&&$('mode').value!=='code'){
-    const x=ox+obj.x*vw,y=oy+obj.y*vh;octx.strokeStyle='#1fa35b';octx.lineWidth=3;octx.strokeRect(x,y,obj.w*vw,obj.h*vh);
-    octx.fillStyle='#1fa35b';octx.beginPath();octx.arc(ox+obj.cx*vw,oy+obj.cy*vh,6,0,7);octx.fill();
-    label(x,y,obj.guess?obj.guess.name:'สินค้า','#1fa35b');
-  }
+  octx.font='700 15px "IBM Plex Sans Thai",sans-serif';
+  const label=(x,y,t,c)=>{const tw=octx.measureText(t).width+12;y=Math.max(22,y);octx.fillStyle=c;octx.fillRect(x,y-22,tw,22);octx.fillStyle='#fff';octx.fillText(t,x+6,y-6)};
+  if($('mode').value!=='code')for(const t of tracks){const b=t.b,c=t.counted?'#7a8a80':'#1fa35b',x=ox+b.x*vw,y=oy+b.y*vh;
+    octx.strokeStyle=c;octx.lineWidth=3;octx.strokeRect(x,y,b.w*vw,b.h*vh);octx.fillStyle=c;octx.beginPath();octx.arc(ox+b.cx*vw,oy+b.cy*vh,5,0,7);octx.fill();
+    label(x,y,(t.guess?t.guess.name:'สินค้า')+(t.counted?' ✓':''),c)}
   for(const b of boxes){if(now-b.t>500)continue;const x=ox+b.box.x*s,y=oy+b.box.y*s;octx.strokeStyle='#2b7de9';octx.lineWidth=3;octx.strokeRect(x,y,b.box.width*s,b.box.height*s);label(x,y,catalog[b.value]||b.value,'#2b7de9')}
 }
 
-let frames=0,fpsT=0;
+/* ---------- ลูปหลัก ---------- */
+let stream=null,running=false,frames=0,fpsT=0,lastFrame=0;
 function loop(){
   if(!running)return;
-  const now=performance.now();
-  if(vid.readyState>=2){step(now);scan(now);draw(now);frames++}
-  if(now-fpsT>1000){$('fps').textContent=running?frames+' fps':'';frames=0;fpsT=now}
+  const now=performance.now();lastFrame=now;
+  if(vid.readyState>=2){
+    wctx.drawImage(vid,0,0,WW,WH);
+    const blobs=detect(wctx.getImageData(0,0,WW,WH));
+    if($('mode').value!=='code')trackStep(blobs,now);else tracks=[];
+    scan(now);draw(now);frames++;
+  }
+  if(now-fpsT>1000){$('fps').textContent=frames+' fps';frames=0;fpsT=now}
   if(vid.requestVideoFrameCallback&&!vid.paused)vid.requestVideoFrameCallback(loop);else requestAnimationFrame(loop);
 }
 
-/* ---------- นับ & แสดงผล ---------- */
+/* ---------- นับ ---------- */
 let actx=null;
-function beep(){if(!$('beep').checked)return;try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=1250;g.gain.value=.08;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.06)}catch{}}
-function count(e){
-  lastCount=performance.now();
-  events.push({t:Date.now(),...e});store.set('ps_events',events);
-  beep();const f=$('flash');f.classList.add('go');requestAnimationFrame(()=>requestAnimationFrame(()=>f.classList.remove('go')));
-  hitId=e.pid||null;hitT=Date.now();render();
+function tone(f,ms,at=0){if(!$('beep').checked)return;try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.value=.08;o.connect(g).connect(actx.destination);const t0=actx.currentTime+at;o.start(t0);o.stop(t0+ms/1000)}catch{}}
+const snapC=document.createElement('canvas');snapC.width=192;snapC.height=144;const snapX=snapC.getContext('2d');
+let evSeq=events.length?events[events.length-1].id:0,recent=[],lastAny=Date.now(),idleAlerted=false;
+function snapshot(b){
+  if(!vid.videoWidth)return null;
+  snapX.drawImage(vid,0,0,192,144);
+  if(b){snapX.strokeStyle='#1fa35b';snapX.lineWidth=3;snapX.strokeRect(b.x*192,b.y*144,b.w*192,b.h*144)}
+  try{return snapC.toDataURL('image/jpeg',.6)}catch{return null}
 }
-const fmt=t=>new Date(t).toLocaleTimeString('th-TH',{hour12:false});
-function render(){
-  $('total').textContent=events.length.toLocaleString('th-TH');
-  const e=events[events.length-1];
-  $('last').textContent=e?`ล่าสุด ${fmt(e.t)} · ${nameOfEvent(e)}`:'—';
-  const agg={};for(const x of events){const k=nameOfEvent(x);agg[k]=(agg[k]||0)+1}
-  const cards=products.map(p=>`<div class="prod${p.id===lockId?' lock':''}${p.id===hitId&&Date.now()-hitT<600?' hit':''}">
-    <b>${esc(p.name)}</b><span class="n">${agg[p.name]||0}</span>
-    <span class="meta">${p.n?'สอนแล้ว '+p.n+' ครั้ง':'ยังไม่ได้สอน'}${p.id===lockId?' · ล็อกอยู่':''}</span>
-    <span class="acts"><button data-teach="${p.id}" class="${p.id===teachId?'on':''}">${p.id===teachId?'เสร็จ':'สอน'}</button><button data-lock="${p.id}" class="${p.id===lockId?'on':''}">ล็อก</button><button data-ren="${p.id}">ชื่อ</button><button data-del="${p.id}" aria-label="ลบ">ลบ</button></span></div>`);
-  const others=Object.entries(agg).filter(([k])=>!products.some(p=>p.name===k));
-  $('prods').innerHTML=cards.join('')+others.map(([k,n])=>`<div class="prod"><b>${esc(k)}</b><span class="n">${n}</span><span class="meta">${k===UNKNOWN?'ระบบยังจำไม่ได้':'จากบาร์โค้ด'}</span></div>`).join('')||'<p class="note">ยังไม่มีสินค้า — พิมพ์ชื่อแล้วกด “เพิ่ม + สอน”</p>';
-  $('log').innerHTML=events.slice(-300).map((x,i,a)=>`<tr><td class="n">${events.length-a.length+i+1}</td><td class="n">${fmt(x.t)}</td><td>${esc(nameOfEvent(x))}</td><td>${esc(x.src||'')}</td></tr>`).reverse().join('')||'<tr><td colspan="4" class="note">ยังไม่มีการนับ</td></tr>';
-  $('cat').innerHTML=Object.entries(catalog).map(([c,n])=>`<tr><td><code>${esc(c)}</code></td><td>${esc(n)}</td><td class="n"><button data-cdel="${esc(c)}" style="min-height:34px;padding:0 10px">ลบ</button></td></tr>`).join('')||'<tr><td class="note">ยังไม่มีรายการ</td></tr>';
+function count(e,qty,b){
+  const t=Date.now();lastCount=performance.now();lastAny=t;idleAlerted=false;$('alIdle').classList.remove('on');
+  const img=snapshot(b),day=dkey(t);
+  for(let i=0;i<qty;i++){
+    const ev={id:++evSeq,t,lot:lot.name,...e};events.push(ev);
+    lot.total++;lot.by[e.name]=(lot.by[e.name]||0)+1;
+    (daily[day]||(daily[day]={}))[e.name]=(daily[day][e.name]||0)+1;
+    queue.push([stamp(t),day,$('sDev').value||'',lot.name,e.name,e.code||'',e.src,1]);
+    recent.push(t);
+    if(i===0&&img){snaps.push({id:ev.id,img});if(snaps.length>60)snaps.shift();store.set('ps_snaps',snaps)}
+  }
+  if(events.length>MAXEV)events.splice(0,events.length-MAXEV);
+  if(queue.length>20000)queue.splice(0,queue.length-20000);
+  saveAll();
+  tone(1250,60);if(qty>1)tone(1500,60,.1);
+  const f=$('flash');f.classList.add('go');requestAnimationFrame(()=>requestAnimationFrame(()=>f.classList.remove('go')));
+  hitId=e.pid||null;hitT=Date.now();
+  const tg=+$('target').value;if(tg>0&&!lot.reached&&lot.total>=tg){lot.reached=true;store.set('ps_lot',lot);$('alTargetT').textContent=`ครบเป้า ${tg.toLocaleString('th-TH')} ชิ้นแล้ว (${lot.name})`;$('alTarget').classList.add('on');[0,.2,.4].forEach(a=>tone(1700,150,a))}
+  render();
 }
-function updTeach(){const p=products.find(x=>x.id===teachId);const b=$('teachbar');b.classList.toggle('on',!!p);if(p)b.textContent=`โหมดสอน: “${p.name}” — ส่งสินค้าผ่านเส้น (สอนแล้ว ${p.n||0} ครั้ง) แล้วกด “เสร็จ”`}
-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200)}
+function undo(){
+  const e=events.pop();if(!e)return;
+  if(e.lot===lot.name){lot.total=Math.max(0,lot.total-1);lot.by[e.name]=Math.max(0,(lot.by[e.name]||1)-1)}
+  const day=dkey(e.t);if(daily[day]?.[e.name])daily[day][e.name]--;
+  queue.push([stamp(Date.now()),day,$('sDev').value||'',e.lot,e.name,e.code||'',e.src+' (ยกเลิก)',-1]);
+  snaps=snaps.filter(s=>s.id!==e.id);store.set('ps_snaps',snaps);recent.pop();
+  saveAll();render();toast('ยกเลิกรายการล่าสุดแล้ว');
+}
 
-/* ---------- กล้อง/วิดีโอ ---------- */
-let wake=null;
-function setRun(on,label){running=on;$('dot').classList.toggle('on',on);$('stat').textContent=label;$('empty').style.display=on?'none':'grid';if(!on)$('fps').textContent='';if(on){bg=null;track.side=0;loop()}}
+/* ---------- แสดงผล ---------- */
+function render(){
+  {const ll=$('lotLabel');if(ll)ll.textContent='ล็อตปัจจุบัน: '+lot.name}
+  $('total').textContent=lot.total.toLocaleString('th-TH');
+  const e=events[events.length-1];
+  $('last').textContent=e?`ล่าสุด ${fmtT(e.t)} · ${e.name}`:'—';
+  const td=daily[dkey(Date.now())]||{};$('today').textContent=Object.values(td).reduce((a,b)=>a+b,0).toLocaleString('th-TH');
+  const tg=+$('target').value;$('tBar').hidden=$('tText').hidden=!(tg>0);
+  if(tg>0){$('tFill').style.width=Math.min(100,lot.total/tg*100)+'%';$('tBar').classList.toggle('done',lot.total>=tg);$('tText').textContent=`เป้า ${lot.total.toLocaleString('th-TH')} / ${tg.toLocaleString('th-TH')} ชิ้น`+(lot.total<tg?` · เหลือ ${(tg-lot.total).toLocaleString('th-TH')}`:' · ครบแล้ว')}
+  const u=unitLen();$('unitInfo').textContent=u?`ความยาวปกติ ≈ ${(u*100).toFixed(0)}% ของภาพ`:`(เรียนรู้ความยาวปกติหลังนับ 5 ชิ้น)`;
+  const by=lot.by;
+  const cards=products.map(p=>`<div class="prod${p.id===lockId?' lock':''}${p.id===hitId&&Date.now()-hitT<600?' hit':''}">
+    <b>${esc(p.name)}</b><span class="n">${(by[p.name]||0).toLocaleString('th-TH')}</span>
+    <span class="meta">${p.n?'สอนแล้ว '+p.n+' ครั้ง':'ยังไม่ได้สอน'}${p.id===lockId?' · ล็อกอยู่':''}</span>
+    <span class="acts"><button data-teach="${p.id}" class="${p.id===teachId?'on':''}">${p.id===teachId?'เสร็จ':'สอน'}</button><button data-lock="${p.id}" class="${p.id===lockId?'on':''}">ล็อก</button><button data-ren="${p.id}">ชื่อ</button><button data-del="${p.id}">ลบ</button></span></div>`);
+  const others=Object.entries(by).filter(([k,n])=>n>0&&!products.some(p=>p.name===k));
+  $('prods').innerHTML=cards.join('')+others.map(([k,n])=>`<div class="prod"><b>${esc(k)}</b><span class="n">${n.toLocaleString('th-TH')}</span><span class="meta">${k===UNKNOWN?'ระบบยังจำไม่ได้ — ลองสอนเพิ่ม':'จากบาร์โค้ด'}</span></div>`).join('')||'<p class="note">ยังไม่มีสินค้า — พิมพ์ชื่อแล้วกด “เพิ่ม + สอน”</p>';
+  const sm=new Map(snaps.map(s=>[s.id,s.img]));
+  $('log').innerHTML=events.slice(-200).reverse().map(x=>`<tr><td class="n">${x.id}</td><td>${sm.has(x.id)?`<img src="${sm.get(x.id)}" data-snap="${x.id}" alt="">`:''}</td><td class="n">${fmtT(x.t)}</td><td>${esc(x.name)}</td><td>${esc(x.src||'')}</td></tr>`).join('')||'<tr><td colspan="5" class="note">ยังไม่มีการนับ</td></tr>';
+  $('lots').innerHTML=lots.slice().reverse().map(l=>`<tr><td>${esc(l.name)}<div class="note" style="margin:0">${esc(Object.entries(l.by).filter(([,n])=>n>0).map(([k,n])=>k+' '+n).join(' · '))}</div></td><td class="n">${fmtDT(l.start)}<br>– ${fmtDT(l.end)}</td><td class="n">${l.total.toLocaleString('th-TH')}</td></tr>`).join('')||'<tr><td colspan="3" class="note">ยังไม่มีล็อตที่ปิดแล้ว</td></tr>';
+  $('days').innerHTML=Object.keys(daily).sort().reverse().slice(0,60).map(d=>{const o=daily[d],tot=Object.values(o).reduce((a,b)=>a+b,0);return`<tr><td class="n" style="text-align:left">${d}</td><td>${esc(Object.entries(o).filter(([,n])=>n>0).map(([k,n])=>k+' '+n).join(' · '))}</td><td class="n">${tot.toLocaleString('th-TH')}</td></tr>`}).join('')||'<tr><td colspan="3" class="note">ยังไม่มีข้อมูล</td></tr>';
+  $('cat').innerHTML=Object.entries(catalog).map(([c,n])=>`<tr><td><code>${esc(c)}</code></td><td>${esc(n)}</td><td class="n"><button data-cdel="${esc(c)}" style="min-height:34px;padding:0 10px">ลบ</button></td></tr>`).join('')||'<tr><td class="note">ยังไม่มีรายการ</td></tr>';
+  renderSync();
+}
+function renderStats(){
+  const t=Date.now();while(recent.length&&t-recent[0]>60000)recent.shift();
+  $('rate').textContent=recent.length;
+  const mins=Math.max(1,(t-lot.start)/60000);$('avg').textContent=(lot.total/mins).toFixed(1);
+  const lim=+$('idle').value;
+  if(running&&lim>0&&!idleAlerted&&t-lastAny>lim*60000){idleAlerted=true;$('alIdleT').textContent=`ไลน์หยุด: ไม่มีของผ่านมา ${lim} นาทีแล้ว (ตั้งแต่ ${fmtT(lastAny)})`;$('alIdle').classList.add('on');[0,.3,.6].forEach(a=>tone(600,250,a))}
+}
+setInterval(renderStats,1000);
+function updTeach(){const p=products.find(x=>x.id===teachId);const b=$('teachbar');b.classList.toggle('on',!!p);if(p)b.textContent=`โหมดสอน: “${p.name}” — ส่งสินค้าผ่านเส้น (สอนแล้ว ${p.n||0} ครั้ง) แล้วกด “เสร็จ”`}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2400)}
+function renameName(o,n){for(const e of events)if(e.name===o)e.name=n;
+  if(lot.by[o]!=null){lot.by[n]=(lot.by[n]||0)+lot.by[o];delete lot.by[o]}
+  for(const d in daily)if(daily[d][o]!=null){daily[d][n]=(daily[d][n]||0)+daily[d][o];delete daily[d][o]}saveAll()}
+
+/* ---------- กล้อง + เฝ้าระวัง ---------- */
+let wake=null,starting=false,wantCam=false;
+function setRun(on,label){running=on;$('dot').classList.toggle('on',on);$('stat').textContent=label;$('empty').style.display=on?'none':'grid';if(!on)$('fps').textContent='';if(on){bg=null;tracks=[];lastAny=Date.now();lastFrame=performance.now();loop()}}
 async function listCams(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');const cur=$('cam').value;$('cam').innerHTML='<option value="">กล้องหลัง</option>'+ds.map((d,i)=>`<option value="${esc(d.deviceId)}">${esc(d.label||'กล้อง '+(i+1))}</option>`).join('');$('cam').value=cur}catch{}}
 async function start(){
-  stop();
-  if(!navigator.mediaDevices?.getUserMedia){toast('เบราว์เซอร์นี้เปิดกล้องไม่ได้');return}
+  if(starting)return;starting=true;stopStream();wantCam=true;
+  if(!navigator.mediaDevices?.getUserMedia){toast('ที่นี่เปิดกล้องสดไม่ได้ — ใช้ “ถ่ายวิดีโอ” หรือเปิดหน้าเว็บนี้ใน Chrome');starting=false;wantCam=false;return}
   try{
     const id=$('cam').value,v={width:{ideal:640},height:{ideal:480},frameRate:{ideal:60}};
     stream=await navigator.mediaDevices.getUserMedia({audio:false,video:id?{...v,deviceId:{exact:id}}:{...v,facingMode:{ideal:'environment'}}});
+    stream.getVideoTracks()[0].onended=()=>{if(wantCam)setTimeout(restart,1000)};
     vid.srcObject=stream;vid.removeAttribute('src');await vid.play();setRun(true,'กำลังนับ');listCams();
     try{wake=await navigator.wakeLock?.request('screen')}catch{}
-  }catch(e){toast(e.name==='NotAllowedError'?'ไม่ได้รับอนุญาตให้ใช้กล้อง':'เปิดกล้องไม่ได้: '+e.message);setRun(false,'หยุดอยู่')}
+  }catch(e){toast(e.name==='NotAllowedError'?'ไม่ได้รับอนุญาตให้ใช้กล้อง':'เปิดกล้องไม่ได้: '+e.message);setRun(false,'หยุดอยู่');wantCam=false}
+  starting=false;
 }
-function stop(){try{wake?.release();wake=null}catch{}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}vid.pause();setRun(false,'หยุดอยู่')}
+function restart(){if(!wantCam||starting)return;toast('กล้องหลุด/ภาพค้าง — กำลังเชื่อมใหม่');start()}
+function stopStream(){try{wake?.release();wake=null}catch{}if(stream){stream.getTracks().forEach(t=>{t.onended=null;t.stop()});stream=null}vid.pause()}
+function stop(){wantCam=false;stopStream();setRun(false,'หยุดอยู่')}
+setInterval(()=>{if(wantCam&&!starting&&document.visibilityState==='visible'&&(performance.now()-lastFrame>5000||stream?.getVideoTracks()[0]?.readyState==='ended'))restart()},2000);
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&stream&&(!wake||wake.released))try{wake=await navigator.wakeLock?.request('screen')}catch{}});
 $('bStart').onclick=start;$('bStop').onclick=stop;$('cam').onchange=()=>{if(stream)start()};
 const onVid=e=>{const f=e.target.files[0];if(!f)return;stop();vid.srcObject=null;vid.src=URL.createObjectURL(f);vid.loop=false;
-  vid.onended=()=>{setRun(false,'วิดีโอจบแล้ว');toast('วิเคราะห์ครบ: รวม '+events.length+' ชิ้น')};
+  vid.onended=()=>{setRun(false,'วิดีโอจบแล้ว');toast('วิเคราะห์ครบ: ล็อตนี้รวม '+lot.total+' ชิ้น')};
   vid.play().then(()=>setRun(true,'กำลังนับจากวิดีโอ')).catch(()=>toast('เล่นไฟล์ไม่ได้'))};
 $('file').onchange=onVid;$('rec').onchange=onVid;
 
-/* ---------- ตั้งค่า & ปุ่ม ---------- */
+/* ---------- วาดพื้นที่ตรวจจับ ---------- */
+let dragStart=null;
+const toNorm=ev=>{const R=vrect(),b=ov.getBoundingClientRect();return{x:Math.min(1,Math.max(0,(ev.clientX-b.left-R.ox)/R.vw)),y:Math.min(1,Math.max(0,(ev.clientY-b.top-R.oy)/R.vh))}};
+$('bRoi').onclick=()=>{const on=!ov.classList.contains('draw');ov.classList.toggle('draw',on);$('bRoi').classList.toggle('on',on);$('bRoi').textContent=on?'ลากกรอบบนภาพ…':'วาดพื้นที่ตรวจจับ';if(on)toast('ลากนิ้ว/เมาส์บนภาพ ครอบเฉพาะส่วนสายพาน')};
+ov.addEventListener('pointerdown',ev=>{if(!ov.classList.contains('draw'))return;ov.setPointerCapture(ev.pointerId);dragStart=toNorm(ev);drawing={...dragStart,w:0,h:0};if(!running)draw(performance.now())});
+ov.addEventListener('pointermove',ev=>{if(!dragStart)return;const p=toNorm(ev);drawing={x:Math.min(p.x,dragStart.x),y:Math.min(p.y,dragStart.y),w:Math.abs(p.x-dragStart.x),h:Math.abs(p.y-dragStart.y)};if(!running)draw(performance.now())});
+ov.addEventListener('pointerup',()=>{if(!dragStart)return;if(drawing.w>.05&&drawing.h>.05){roi=drawing;buildRoi();saveCfg();tracks=[];toast('ตั้งพื้นที่ตรวจจับแล้ว')}else toast('กรอบเล็กเกินไป ลองลากใหม่');dragStart=null;drawing=null;ov.classList.remove('draw');$('bRoi').classList.remove('on');$('bRoi').textContent='วาดพื้นที่ตรวจจับ';if(!running)draw(performance.now())});
+$('bRoiClr').onclick=()=>{roi={x:0,y:0,w:1,h:1};buildRoi();saveCfg();toast('ใช้ทั้งภาพ')};
+
+/* ---------- ส่ง Google Sheets ---------- */
+let syncing=false,lastSync=0,syncErr='';
+function renderSync(){const u=$('sUrl').value.trim();$('syncSt').textContent=!u?'(ยังไม่ได้ตั้ง)':syncErr?'· ส่งไม่สำเร็จ ค้าง '+queue.length+' แถว':queue.length?'· รอส่ง '+queue.length+' แถว':lastSync?'· ส่งล่าสุด '+fmtT(lastSync):'· พร้อม'}
+async function sync(test){
+  const u=$('sUrl').value.trim();if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)){if(test)toast('ใส่ URL เว็บแอปของ Apps Script ก่อน');return}
+  if(syncing)return;
+  const rows=test?[[stamp(Date.now()),dkey(Date.now()),$('sDev').value||'','ทดสอบ','ทดสอบการเชื่อมต่อ','','ทดสอบ',0]]:queue.slice(0,300);
+  if(!rows.length)return;
+  syncing=true;
+  try{await fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({rows})});
+    if(!test){queue.splice(0,rows.length);store.set('ps_queue',queue)}lastSync=Date.now();syncErr='';if(test)toast('ส่งแล้ว — ดูแถว “ทดสอบ” ในชีต Log')}
+  catch(e){syncErr=e.message||'error';if(test)toast('ส่งไม่ได้: '+syncErr)}
+  syncing=false;renderSync();
+}
+setInterval(()=>sync(false),10000);
+$('bTest').onclick=()=>sync(true);
+$('bCopyGas').onclick=async()=>{try{await navigator.clipboard.writeText($('gas').textContent);toast('คัดลอกโค้ดแล้ว')}catch{const r=document.createRange();r.selectNodeContents($('gas'));getSelection().removeAllRanges();getSelection().addRange(r);toast('เลือกโค้ดไว้แล้ว กด Ctrl+C')}};
+
+/* ---------- ปุ่มและตั้งค่า ---------- */
 const outs={pos:v=>v+'%',sens:v=>v,size:v=>v,gap:v=>(v/1000).toFixed(2)+'s'};
-function sync(){for(const k in outs)$('o'+k[0].toUpperCase()+k.slice(1)).textContent=outs[k]($(k).value);store.set('ps_cfg2',Object.fromEntries(CFG.map(k=>[k,$(k).value])))}
-CFG.forEach(k=>$(k).addEventListener('input',()=>{sync();if(k==='axis'||k==='pos')track.side=0}));sync();
+function syncOut(){for(const k in outs)$('o'+k[0].toUpperCase()+k.slice(1)).textContent=outs[k]($(k).value)}
+[...CFG,...CHK].forEach(k=>$(k).addEventListener(['sUrl','sDev'].includes(k)?'change':'input',()=>{syncOut();saveCfg();if(k==='axis'||k==='pos')tracks=[];if(k==='target'){lot.reached=lot.total>=+$('target').value&&+$('target').value>0;store.set('ps_lot',lot)}render()}));syncOut();
 $('fAdd').onsubmit=e=>{e.preventDefault();const n=$('pName').value.trim();if(!n)return;
   const p={id:Date.now().toString(36),name:n,sig:null,n:0};products.push(p);saveP();$('pName').value='';teachId=p.id;lockId=null;updTeach();render();
   toast('ส่ง “'+n+'” ผ่านเส้น 2–3 ครั้ง แล้วกด “เสร็จ”')};
@@ -349,27 +550,41 @@ $('prods').addEventListener('click',e=>{
   if(b.dataset.teach){teachId=teachId===b.dataset.teach?null:b.dataset.teach;if(teachId)lockId=null;updTeach()}
   else if(b.dataset.lock){lockId=lockId===b.dataset.lock?null:b.dataset.lock;if(lockId){teachId=null;updTeach()}}
   else if(b.dataset.ren){const p=products.find(x=>x.id===b.dataset.ren);const card=b.closest('.prod');const inp=document.createElement('input');inp.type='text';inp.value=p.name;inp.maxLength=40;card.querySelector('b').replaceWith(inp);inp.focus();inp.select();
-    const done=()=>{const v=inp.value.trim();if(v&&v!==p.name){for(const ev of events)if(ev.pid===p.id||(!ev.pid&&ev.name===p.name))ev.name=v;p.name=v;saveP();store.set('ps_events',events)}render()};
-    inp.onkeydown=k=>{if(k.key==='Enter')done();if(k.key==='Escape')render()};inp.onblur=done;return}
+    let fin=false;const done=ok=>{if(fin)return;fin=true;const v=inp.value.trim();if(ok&&v&&v!==p.name){renameName(p.name,v);p.name=v;saveP()}render()};
+    inp.onkeydown=k=>{if(k.key==='Enter')done(true);if(k.key==='Escape')done(false)};inp.onblur=()=>done(true);return}
   else if(b.dataset.del){if(b.textContent!=='ยืนยัน?'){b.textContent='ยืนยัน?';setTimeout(()=>{if(b.isConnected)b.textContent='ลบ'},2500);return}
     products=products.filter(x=>x.id!==b.dataset.del);if(teachId===b.dataset.del)teachId=null;if(lockId===b.dataset.del)lockId=null;saveP();updTeach()}
   render();
 });
-$('bUndo').onclick=()=>{if(events.pop()){store.set('ps_events',events);render();toast('ยกเลิกรายการล่าสุดแล้ว')}};
-let resetArm=0;
-$('bReset').onclick=()=>{if(Date.now()-resetArm>3000){resetArm=Date.now();$('bReset').textContent='กดอีกครั้งเพื่อยืนยัน';setTimeout(()=>$('bReset').textContent='ล้างยอด',3000);return}
-  events=[];store.set('ps_events',events);render();$('bReset').textContent='ล้างยอด';resetArm=0;toast('ล้างยอดแล้ว (สินค้าที่สอนไว้ยังอยู่)')};
+$('bUndo').onclick=undo;
+let lotArm=0;
+$('bLot').onclick=()=>{
+  if(Date.now()-lotArm>3000){lotArm=Date.now();$('bLot').textContent='กดอีกครั้งเพื่อปิดล็อตนี้';setTimeout(()=>$('bLot').textContent='เริ่มล็อตใหม่',3000);return}
+  lotArm=0;$('bLot').textContent='เริ่มล็อตใหม่';
+  if(lot.total>0){lots.push({name:lot.name,start:lot.start,end:Date.now(),total:lot.total,by:lot.by});if(lots.length>200)lots.shift();store.set('ps_lots',lots)}
+  const m=lot.name.match(/^(.*?)(\d+)$/);lot={name:m?m[1]+(+m[2]+1):lot.name+' 2',start:Date.now(),total:0,by:{}};
+  store.set('ps_lot',lot);recent=[];$('alTarget').classList.remove('on');render();
+  toast('เริ่ม '+lot.name+' แล้ว — กดชื่อล็อตด้านบนเพื่อเปลี่ยนชื่อ');
+};
+$('lotLabel').style.cursor='pointer';$('lotLabel').title='กดเพื่อเปลี่ยนชื่อล็อต';
+$('lotLabel').onclick=()=>{const l=$('lotLabel');const inp=document.createElement('input');inp.type='text';inp.value=lot.name;inp.maxLength=40;l.replaceWith(inp);inp.focus();inp.select();
+  let fin=false;const done=ok=>{if(fin)return;fin=true;const v=inp.value.trim();if(ok&&v&&v!==lot.name){for(const e of events)if(e.lot===lot.name)e.lot=v;lot.name=v;saveAll()}inp.replaceWith(l);render()};
+  inp.onkeydown=k=>{if(k.key==='Enter')done(true);if(k.key==='Escape')done(false)};inp.onblur=()=>done(true)};
+$('alIdleX').onclick=()=>$('alIdle').classList.remove('on');$('alTargetX').onclick=()=>$('alTarget').classList.remove('on');
+$('log').addEventListener('click',e=>{const im=e.target.closest('[data-snap]');if(!im)return;const ev=events.find(x=>x.id===+im.dataset.snap);$('dlgImg').src=im.src;$('dlgT').textContent=ev?`#${ev.id} · ${fmtT(ev.t)} · ${ev.name}`:'';try{$('dlg').showModal()}catch{}});
+$('dlgX').onclick=()=>$('dlg').close();
 let dl=null;try{window.claude?.use('downloads').then(d=>dl=d)}catch{}
 $('bCsv').onclick=async()=>{
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
-  const rows=[['ลำดับ','วันเวลา','สินค้า','รหัส','ที่มา'],...events.map((e,i)=>[i+1,new Date(e.t).toLocaleString('th-TH',{hour12:false}),nameOfEvent(e),e.code||'',e.src])];
-  const txt='﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n'),fn='product-count-'+new Date().toISOString().slice(0,10)+'.csv';
+  const rows=[['ลำดับ','วันเวลา','ล็อต','สินค้า','รหัส','ที่มา'],...events.map(e=>[e.id,stamp(e.t),e.lot,e.name,e.code||'',e.src])];
+  const txt='\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),fn='product-count-'+dkey(Date.now())+'.csv';
   if(dl){try{await dl.save({filename:fn,data:txt});return}catch{}}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv'}));a.download=fn;a.click();
 };
 $('fCat').onsubmit=e=>{e.preventDefault();const c=$('cCode').value.trim(),n=$('cName').value.trim();if(!c||!n)return;catalog[c]=n;store.set('ps_catalog',catalog);$('cCode').value=$('cName').value='';render()};
 $('cat').addEventListener('click',e=>{const b=e.target.closest('[data-cdel]');if(b){delete catalog[b.dataset.cdel];store.set('ps_catalog',catalog);render()}});
 render();listCams();
+if($('auto').checked)navigator.permissions?.query({name:'camera'}).then(p=>{if(p.state==='granted')start();else toast('กด “เปิดกล้อง” หนึ่งครั้งเพื่ออนุญาต')}).catch(()=>start());
 }
 </script>
 </body>

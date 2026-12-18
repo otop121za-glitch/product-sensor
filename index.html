@@ -485,8 +485,17 @@ function renameName(o,n){for(const e of events)if(e.name===o)e.name=n;
   for(const d in daily)if(daily[d][o]!=null){daily[d][n]=(daily[d][n]||0)+daily[d][o];delete daily[d][o]}saveAll()}
 
 /* ---------- กล้อง + เฝ้าระวัง ---------- */
+const LIVE='https://otop121za-glitch.github.io/product-sensor/';
+let framed=true;try{framed=window.self!==window.top}catch{}
+function camHelp(){
+  const em=$('empty');em.style.display='grid';em.style.pointerEvents='auto';
+  em.innerHTML=framed
+    ?'<div>หน้านี้เปิดอยู่ในแอป/กรอบที่ไม่อนุญาตกล้อง<br><a href="'+LIVE+'" target="_blank" rel="noopener" style="display:inline-block;margin-top:10px;padding:10px 16px;background:#f5c400;color:#151515;border-radius:8px;font-weight:700;text-decoration:none">เปิดใน Chrome</a><br><span style="font-size:13px">หรือคัดลอกลิงก์ '+LIVE+'</span></div>'
+    :'<div style="text-align:left;max-width:30em"><b>เบราว์เซอร์ปิดสิทธิ์กล้องไว้</b><br>1. แตะไอคอนแม่กุญแจ/ตั้งค่า ซ้ายของช่อง URL<br>2. สิทธิ์ → กล้อง → อนุญาต<br>3. รีเฟรชหน้า แล้วกด “เปิดกล้อง”<br><span style="font-size:13px">ถ้ายังไม่ได้: ตั้งค่ามือถือ → แอป → Chrome → สิทธิ์ → กล้อง → อนุญาต</span></div>';
+}
+
 let wake=null,starting=false,wantCam=false;
-function setRun(on,label){running=on;$('dot').classList.toggle('on',on);$('stat').textContent=label;$('empty').style.display=on?'none':'grid';if(!on)$('fps').textContent='';if(on){bg=null;tracks=[];lastAny=Date.now();lastFrame=performance.now();loop()}}
+function setRun(on,label){running=on;$('dot').classList.toggle('on',on);$('stat').textContent=label;$('empty').style.display=on?'none':'grid';if(on)$('empty').style.pointerEvents='none';if(!on)$('fps').textContent='';if(on){bg=null;tracks=[];lastAny=Date.now();lastFrame=performance.now();loop()}}
 async function listCams(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');const cur=$('cam').value;$('cam').innerHTML='<option value="">กล้องหลัง</option>'+ds.map((d,i)=>`<option value="${esc(d.deviceId)}">${esc(d.label||'กล้อง '+(i+1))}</option>`).join('');$('cam').value=cur}catch{}}
 async function start(){
   if(starting)return;starting=true;stopStream();wantCam=true;
@@ -497,7 +506,7 @@ async function start(){
     stream.getVideoTracks()[0].onended=()=>{if(wantCam)setTimeout(restart,1000)};
     vid.srcObject=stream;vid.removeAttribute('src');await vid.play();setRun(true,'กำลังนับ');listCams();
     try{wake=await navigator.wakeLock?.request('screen')}catch{}
-  }catch(e){toast(e.name==='NotAllowedError'?'ไม่ได้รับอนุญาตให้ใช้กล้อง':'เปิดกล้องไม่ได้: '+e.message);setRun(false,'หยุดอยู่');wantCam=false}
+  }catch(e){e.name==='NotAllowedError'?camHelp():toast('เปิดกล้องไม่ได้: '+e.message);setRun(false,'หยุดอยู่');wantCam=false}
   starting=false;
 }
 function restart(){if(!wantCam||starting)return;toast('กล้องหลุด/ภาพค้าง — กำลังเชื่อมใหม่');start()}

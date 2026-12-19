@@ -151,7 +151,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <button id="bUndo">ยกเลิกล่าสุด</button>
       <button id="bLot">เริ่มล็อตใหม่</button>
       <button id="bCsv">ส่งออก CSV</button>
-      <label><input type="checkbox" id="beep" checked> บี๊บ</label>
+      <select id="snd" aria-label="เสียงตอนนับ"><option value="name">เสียง: พูดชื่อ + จำนวน</option><option value="num">เสียง: พูดจำนวน</option><option value="beep">เสียง: บี๊บ</option><option value="off">ปิดเสียง</option></select>
+      <button id="bSndTest">ทดสอบเสียง</button>
     </div>
 
     <h2>สินค้า</h2>
@@ -171,7 +172,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 
   <section class="wide cols">
     <div class="card">
-      <h2 style="margin-top:0">บันทึกการผ่าน</h2>
+      <div class="row" style="margin-top:0;justify-content:space-between"><h2 style="margin:0">บันทึกการผ่าน</h2><button id="bClear">ลบบันทึกล็อตนี้ทั้งหมด</button></div>
       <form id="fMan" class="row" style="margin-top:0">
         <input type="text" id="mName" list="pnames" placeholder="สินค้า" required maxlength="40" style="flex:2 1 140px" autocomplete="off">
         <input type="number" id="mQty" min="1" max="9999" step="1" value="1" aria-label="จำนวน" style="width:5.5em">
@@ -266,10 +267,11 @@ let daily=store.get('ps_daily',{});
 let queue=store.get('ps_queue',[]);
 let snaps=store.get('ps_snaps',[]);
 let lens=store.get('ps_lens',[]);
-const CFG=['axis','dir','mode','pos','sens','size','gap','target','idle','sUrl','sDev'];
-const CHK=['split','beep','auto'];
+const CFG=['axis','dir','mode','pos','sens','size','gap','target','idle','sUrl','sDev','snd'];
+const CHK=['split','auto'];
 const cfg=store.get('ps_cfg3',{});
 CFG.forEach(k=>{if(cfg[k]!=null)$(k).value=cfg[k]});CHK.forEach(k=>{if(cfg[k]!=null)$(k).checked=cfg[k]});
+if(cfg.snd==null&&cfg.beep===false)$('snd').value='off';
 let roi=cfg.roi||{x:0,y:0,w:1,h:1};
 const saveCfg=()=>store.set('ps_cfg3',{...Object.fromEntries(CFG.map(k=>[k,$(k).value])),...Object.fromEntries(CHK.map(k=>[k,$(k).checked])),roi});
 const saveP=()=>store.set('ps_products',products);
@@ -441,7 +443,20 @@ function loop(){
 
 /* ---------- นับ ---------- */
 let actx=null;
-function tone(f,ms,at=0){if(!$('beep').checked)return;try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.value=.08;o.connect(g).connect(actx.destination);const t0=actx.currentTime+at;o.start(t0);o.stop(t0+ms/1000)}catch{}}
+function tone(f,ms,at=0){if($('snd').value==='off')return;try{actx=actx||new AudioContext();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.value=.08;o.connect(g).connect(actx.destination);const t0=actx.currentTime+at;o.start(t0);o.stop(t0+ms/1000)}catch{}}
+let thVoice=null;
+function pickVoice(){try{const v=speechSynthesis.getVoices();thVoice=v.find(x=>/^th/i.test(x.lang))||null}catch{}}
+if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+function say(text,force){
+  if(!('speechSynthesis' in window)){tone(1250,60);return}
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='th-TH';if(thVoice)u.voice=thVoice;u.rate=1.25;u.volume=1;speechSynthesis.speak(u)}catch{tone(1250,60)}
+}
+function countSound(name,qty){
+  const m=$('snd').value;if(m==='off')return;
+  if(m==='beep'){tone(1250,60);if(qty>1)tone(1500,60,.1);return}
+  const n=m==='name'&&name!==UNKNOWN?(lot.by[name]||0):lot.total;
+  say(m==='name'&&name!==UNKNOWN?`${name} ${n}`:String(n));
+}
 const snapC=document.createElement('canvas');snapC.width=192;snapC.height=144;const snapX=snapC.getContext('2d');
 let evSeq=events.length?events[events.length-1].id:0,recent=[],lastAny=Date.now(),idleAlerted=false;
 function snapshot(b){
@@ -464,10 +479,10 @@ function count(e,qty,b,manual){
   if(events.length>MAXEV)events.splice(0,events.length-MAXEV);
   if(queue.length>20000)queue.splice(0,queue.length-20000);
   saveAll();
-  tone(1250,60);if(qty>1)tone(1500,60,.1);
+  countSound(e.name,qty);
   const f=$('flash');f.classList.add('go');requestAnimationFrame(()=>requestAnimationFrame(()=>f.classList.remove('go')));
   hitId=e.pid||null;hitT=Date.now();
-  const tg=+$('target').value;if(tg>0&&!lot.reached&&lot.total>=tg){lot.reached=true;store.set('ps_lot',lot);$('alTargetT').textContent=`ครบเป้า ${tg.toLocaleString('th-TH')} ชิ้นแล้ว (${lot.name})`;$('alTarget').classList.add('on');[0,.2,.4].forEach(a=>tone(1700,150,a))}
+  const tg=+$('target').value;if(tg>0&&!lot.reached&&lot.total>=tg){lot.reached=true;store.set('ps_lot',lot);$('alTargetT').textContent=`ครบเป้า ${tg.toLocaleString('th-TH')} ชิ้นแล้ว (${lot.name})`;$('alTarget').classList.add('on');[0,.2,.4].forEach(a=>tone(1700,150,a));if($('snd').value==='name'||$('snd').value==='num')setTimeout(()=>say('ครบเป้าแล้ว'),1200)}
   render();
 }
 function lotOf(e){if(e.lot===lot.name&&e.t>=lot.start)return lot;return lots.find(l=>l.name===e.lot&&e.t>=l.start&&e.t<=l.end)||null}
@@ -528,7 +543,7 @@ function renderStats(){
   $('rate').textContent=recent.length;
   const mins=Math.max(1,(t-lot.start)/60000);$('avg').textContent=(lot.total/mins).toFixed(1);
   const lim=+$('idle').value;
-  if(running&&lim>0&&!idleAlerted&&t-lastAny>lim*60000){idleAlerted=true;$('alIdleT').textContent=`ไลน์หยุด: ไม่มีของผ่านมา ${lim} นาทีแล้ว (ตั้งแต่ ${fmtT(lastAny)})`;$('alIdle').classList.add('on');[0,.3,.6].forEach(a=>tone(600,250,a))}
+  if(running&&lim>0&&!idleAlerted&&t-lastAny>lim*60000){idleAlerted=true;$('alIdleT').textContent=`ไลน์หยุด: ไม่มีของผ่านมา ${lim} นาทีแล้ว (ตั้งแต่ ${fmtT(lastAny)})`;$('alIdle').classList.add('on');[0,.3,.6].forEach(a=>tone(600,250,a));if($('snd').value==='name'||$('snd').value==='num')setTimeout(()=>say('ไลน์หยุด ไม่มีของผ่าน'),1200)}
 }
 setInterval(renderStats,1000);
 function updTeach(){const p=products.find(x=>x.id===teachId);const b=$('teachbar');b.classList.toggle('on',!!p);if(p)b.textContent=`โหมดสอนบนสายพาน: “${p.name}” — ส่งสินค้าผ่านเส้น (ตัวอย่าง ${p.samples.length} ชุด) แล้วกด “เสร็จ”`}
@@ -652,6 +667,21 @@ $('prods').addEventListener('click',e=>{
   render();
 });
 $('bUndo').onclick=undo;
+$('bSndTest').onclick=()=>{const m=$('snd').value;if(m==='off'){toast('ตอนนี้ปิดเสียงอยู่');return}if(m==='beep'){tone(1250,60);return}
+  say(m==='name'?'แดง 12':'12');if(!thVoice&&'speechSynthesis' in window)toast('ถ้าไม่ได้ยินภาษาไทย: ตั้งค่ามือถือ → ภาษา → เอาต์พุตเสียงพูด → ติดตั้งภาษาไทย')};
+let clrArm=0;
+$('bClear').onclick=()=>{
+  const mine=events.filter(e=>lotOf(e)===lot);
+  if(!mine.length){toast('ล็อตนี้ยังไม่มีบันทึก');return}
+  if(Date.now()-clrArm>3000){clrArm=Date.now();$('bClear').textContent=`ยืนยันลบ ${mine.length} รายการ?`;setTimeout(()=>{$('bClear').textContent='ลบบันทึกล็อตนี้ทั้งหมด'},3000);return}
+  clrArm=0;$('bClear').textContent='ลบบันทึกล็อตนี้ทั้งหมด';
+  const agg={};for(const e of mine){const k=dkey(e.t)+'\u0000'+e.name;agg[k]=(agg[k]||0)+1}
+  for(const k in agg){const [d,name]=k.split('\u0000'),n=agg[k],o=daily[d];if(o){o[name]=Math.max(0,(o[name]||0)-n);if(!o[name])delete o[name]}
+    queue.push([stamp(Date.now()),d,$('sDev').value||'',lot.name,name,'','ลบบันทึกทั้งล็อต',-n])}
+  const ids=new Set(mine.map(e=>e.id));events=events.filter(e=>!ids.has(e.id));snaps=snaps.filter(x=>!ids.has(x.id));store.set('ps_snaps',snaps);
+  lot.total=0;lot.by={};lot.reached=false;recent=[];editId=null;$('alTarget').classList.remove('on');
+  saveAll();render();toast(`ลบ ${mine.length} รายการแล้ว ยอดล็อตนี้เริ่มที่ 0`);
+};
 let lotArm=0;
 $('bLot').onclick=()=>{
   if(Date.now()-lotArm>3000){lotArm=Date.now();$('bLot').textContent='กดอีกครั้งเพื่อปิดล็อตนี้';setTimeout(()=>$('bLot').textContent='เริ่มล็อตใหม่',3000);return}

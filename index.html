@@ -90,6 +90,14 @@ dialog img{display:block;max-width:100%;border-radius:6px}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#151515;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9;max-width:92vw}
 .toast.on{opacity:1}
+body.simple .adv{display:none!important}
+body.simple main{grid-template-columns:minmax(0,1fr);max-width:980px}
+body:not(.simple) .simp{display:none!important}
+.ovc{position:absolute;left:12px;top:8px;color:#fff;font-weight:700;line-height:1;text-shadow:0 2px 12px rgba(0,0,0,.8),0 0 2px #000;pointer-events:none;font-variant-numeric:tabular-nums}
+.ovc b{display:block;font-size:clamp(64px,14vw,140px)}
+.ovc span{font-size:clamp(14px,2.4vw,20px)}
+header .st span{white-space:nowrap}@media(max-width:420px){header h1{font-size:18px}}
+header .mbtn{white-space:nowrap;min-height:36px;padding:0 12px;font-size:14px;background:#2a2a2a;color:#fff;border-color:#444}
 @media(max-width:600px){.stats b{font-size:20px}table{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.flash,.bar i{transition:none}}
 </style>
@@ -97,7 +105,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <body>
 <header>
   <h1>เซ็นเซอร์นับสินค้า</h1>
-  <div class="st"><span class="mono" id="fps"></span><span class="dot" id="dot"></span><span id="stat">หยุดอยู่</span></div>
+  <div class="st"><button class="mbtn" id="bMode">ตั้งค่า</button><span class="mono adv" id="fps"></span><span class="dot" id="dot"></span><span id="stat">หยุดอยู่</span></div>
 </header>
 <div class="alert bad" id="alIdle"><span id="alIdleT"></span><button id="alIdleX">รับทราบ</button></div>
 <div class="alert good" id="alTarget"><span id="alTargetT"></span><button id="alTargetX">ปิด</button></div>
@@ -107,7 +115,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <div class="stage">
       <video id="vid" playsinline muted></video>
       <canvas id="ov"></canvas>
-      <div class="empty" id="empty">กด “เปิดกล้อง” แล้ววางกล้องให้นิ่ง<br>กด “วาดพื้นที่” ลากกรอบเฉพาะสายพาน แล้วเลื่อนเส้นสีเหลืองให้ขวางทางสินค้า</div>
+      <div class="empty" id="empty">กด “เปิดกล้อง” แล้ววางกล้องให้นิ่ง<br>ลากเส้นสีเหลืองบนภาพให้ขวางทางที่ของผ่าน<br>มีของผ่านเส้น = นับทันที</div>
+      <div class="ovc simp"><b id="ovN">0</b><span id="ovS">ชิ้น</span></div>
       <div class="teachbar" id="teachbar"></div>
       <div class="flash" id="flash"></div>
     </div>
@@ -115,28 +124,33 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <button class="pri" id="bStart">เปิดกล้อง</button>
       <button id="bStop">หยุด</button>
       <select id="cam" aria-label="เลือกกล้อง"><option value="">กล้องหลัง</option></select>
-      <label class="btnf" for="rec">ถ่ายวิดีโอ</label><input type="file" id="rec" accept="video/*" capture="environment" hidden>
-      <label class="btnf" for="file">ไฟล์วิดีโอ</label><input type="file" id="file" accept="video/*" hidden>
+      <label class="btnf adv" for="rec">ถ่ายวิดีโอ</label><input type="file" id="rec" accept="video/*" capture="environment" hidden>
+      <label class="btnf adv" for="file">ไฟล์วิดีโอ</label><input type="file" id="file" accept="video/*" hidden>
     </div>
-    <div class="row">
+    <div class="row simp">
+      <button id="bUndo2">ยกเลิกล่าสุด</button>
+      <button id="bZero">เริ่มนับใหม่</button>
+      <button id="bSnd2"></button>
+    </div>
+    <div class="row adv">
       <button id="bRoi">วาดพื้นที่ตรวจจับ</button>
       <button id="bRoiClr">ใช้ทั้งภาพ</button>
       <select id="axis" aria-label="แนวเส้น"><option value="v">เส้นแนวตั้ง (ของวิ่งซ้าย↔ขวา)</option><option value="h">เส้นแนวนอน (ของวิ่งบน↕ล่าง)</option></select>
       <select id="dir" aria-label="ทิศทางที่นับ"><option value="any">นับทั้งสองทิศ</option><option value="fwd">นับเฉพาะ → / ↓</option><option value="back">นับเฉพาะ ← / ↑</option></select>
       <select id="mode" aria-label="แหล่งข้อมูล"><option value="both">กล้อง + บาร์โค้ด</option><option value="motion">กล้องอย่างเดียว</option><option value="code">บาร์โค้ดอย่างเดียว</option></select>
     </div>
-    <div class="ctl"><label for="pos">ตำแหน่งเส้น</label><input type="range" id="pos" min="5" max="95" value="50"><output id="oPos"></output></div>
-    <div class="ctl"><label for="sens">ความไว</label><input type="range" id="sens" min="1" max="10" value="6"><output id="oSens"></output></div>
-    <div class="ctl"><label for="size">ขนาดสินค้าขั้นต่ำ</label><input type="range" id="size" min="1" max="40" value="3"><output id="oSize"></output></div>
-    <div class="ctl"><label for="gap">เว้นระยะขั้นต่ำ</label><input type="range" id="gap" min="0" max="2000" step="50" value="0"><output id="oGap"></output></div>
-    <div class="row">
+    <div class="ctl adv"><label for="pos">ตำแหน่งเส้น</label><input type="range" id="pos" min="5" max="95" value="50"><output id="oPos"></output></div>
+    <div class="ctl adv"><label for="sens">ความไว</label><input type="range" id="sens" min="1" max="10" value="6"><output id="oSens"></output></div>
+    <div class="ctl adv"><label for="size">ขนาดสินค้าขั้นต่ำ</label><input type="range" id="size" min="1" max="40" value="3"><output id="oSize"></output></div>
+    <div class="ctl adv"><label for="gap">เว้นระยะขั้นต่ำ</label><input type="range" id="gap" min="0" max="2000" step="50" value="0"><output id="oGap"></output></div>
+    <div class="row adv">
       <label><input type="checkbox" id="split" checked> แยกนับชิ้นที่วิ่งติดกัน (เทียบความยาวปกติ)</label>
       <span class="note" id="unitInfo" style="margin:0"></span>
     </div>
-    <p class="note">ระบบติดตามสินค้าได้หลายชิ้นพร้อมกัน แต่ละชิ้นนับครั้งเดียวตอนจุดกลางข้ามเส้น · พื้นที่นอกกรอบจะถูกมองข้าม (มือคน คนเดินผ่าน) · ถ้านับเกินให้ลดความไวหรือเพิ่มขนาดขั้นต่ำ ถ้านับขาดให้ทำกลับกัน</p>
+    <p class="note adv">ระบบติดตามสินค้าได้หลายชิ้นพร้อมกัน แต่ละชิ้นนับครั้งเดียวตอนจุดกลางข้ามเส้น · พื้นที่นอกกรอบจะถูกมองข้าม (มือคน คนเดินผ่าน) · ถ้านับเกินให้ลดความไวหรือเพิ่มขนาดขั้นต่ำ ถ้านับขาดให้ทำกลับกัน</p>
   </section>
 
-  <section class="card">
+  <section class="card adv">
     <label id="lotLabel">ล็อตปัจจุบัน</label>
     <div class="big" id="total">0</div>
     <div class="last" id="last">—</div>
@@ -170,7 +184,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <div class="prods" id="prods" style="margin-top:10px"></div>
   </section>
 
-  <section class="wide cols">
+  <section class="wide cols adv">
     <div class="card">
       <div class="row" style="margin-top:0;justify-content:space-between"><h2 style="margin:0">บันทึกการผ่าน</h2><button id="bClear">ลบบันทึกล็อตนี้ทั้งหมด</button></div>
       <form id="fMan" class="row" style="margin-top:0">
@@ -191,7 +205,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     </div>
   </section>
 
-  <section class="wide cols">
+  <section class="wide cols adv">
     <details class="card" open>
       <summary>การแจ้งเตือนและการทำงานต่อเนื่อง</summary>
       <div class="row"><label for="target">เป้าต่อล็อต (ชิ้น, 0 = ไม่ตั้ง)</label><input type="number" id="target" min="0" step="1" value="0"></div>
@@ -271,9 +285,9 @@ const CFG=['axis','dir','mode','pos','sens','size','gap','target','idle','sUrl',
 const CHK=['split','auto'];
 const cfg=store.get('ps_cfg3',{});
 CFG.forEach(k=>{if(cfg[k]!=null)$(k).value=cfg[k]});CHK.forEach(k=>{if(cfg[k]!=null)$(k).checked=cfg[k]});
-if(cfg.snd==null&&cfg.beep===false)$('snd').value='off';
+if(cfg.snd==null)$('snd').value=cfg.beep===false?'off':'num';
 let roi=cfg.roi||{x:0,y:0,w:1,h:1};
-const saveCfg=()=>store.set('ps_cfg3',{...Object.fromEntries(CFG.map(k=>[k,$(k).value])),...Object.fromEntries(CHK.map(k=>[k,$(k).checked])),roi});
+const saveCfg=()=>store.set('ps_cfg3',{...Object.fromEntries(CFG.map(k=>[k,$(k).value])),...Object.fromEntries(CHK.map(k=>[k,$(k).checked])),roi,simple:cfg.simple});
 const saveP=()=>store.set('ps_products',products);
 const saveAll=()=>{store.set('ps_ev3',events);store.set('ps_lot',lot);store.set('ps_daily',daily);store.set('ps_queue',queue)};
 
@@ -512,7 +526,7 @@ let editId=null;
 /* ---------- แสดงผล ---------- */
 function render(){
   {const ll=$('lotLabel');if(ll)ll.textContent='ล็อตปัจจุบัน: '+lot.name}
-  $('total').textContent=lot.total.toLocaleString('th-TH');
+  $('total').textContent=$('ovN').textContent=lot.total.toLocaleString('th-TH');
   const e=events[events.length-1];
   $('last').textContent=e?`ล่าสุด ${fmtT(e.t)} · ${e.name}`:'—';
   const td=daily[dkey(Date.now())]||{};$('today').textContent=Object.values(td).reduce((a,b)=>a+b,0).toLocaleString('th-TH');
@@ -540,7 +554,7 @@ function render(){
 }
 function renderStats(){
   const t=Date.now();while(recent.length&&t-recent[0]>60000)recent.shift();
-  $('rate').textContent=recent.length;
+  $('rate').textContent=recent.length;$('ovS').textContent=running?`ชิ้น · ${recent.length} ชิ้น/นาที`:'ชิ้น';
   const mins=Math.max(1,(t-lot.start)/60000);$('avg').textContent=(lot.total/mins).toFixed(1);
   const lim=+$('idle').value;
   if(running&&lim>0&&!idleAlerted&&t-lastAny>lim*60000){idleAlerted=true;$('alIdleT').textContent=`ไลน์หยุด: ไม่มีของผ่านมา ${lim} นาทีแล้ว (ตั้งแต่ ${fmtT(lastAny)})`;$('alIdle').classList.add('on');[0,.3,.6].forEach(a=>tone(600,250,a));if($('snd').value==='name'||$('snd').value==='num')setTimeout(()=>say('ไลน์หยุด ไม่มีของผ่าน'),1200)}
@@ -592,6 +606,13 @@ $('file').onchange=onVid;$('rec').onchange=onVid;
 let dragStart=null;
 const toNorm=ev=>{const R=vrect(),b=ov.getBoundingClientRect();return{x:Math.min(1,Math.max(0,(ev.clientX-b.left-R.ox)/R.vw)),y:Math.min(1,Math.max(0,(ev.clientY-b.top-R.oy)/R.vh))}};
 $('bRoi').onclick=()=>{const on=!ov.classList.contains('draw');ov.classList.toggle('draw',on);$('bRoi').classList.toggle('on',on);$('bRoi').textContent=on?'ลากกรอบบนภาพ…':'วาดพื้นที่ตรวจจับ';if(on)toast('ลากนิ้ว/เมาส์บนภาพ ครอบเฉพาะส่วนสายพาน')};
+let lineDrag=false;
+ov.addEventListener('pointerdown',ev=>{if(ov.classList.contains('draw'))return;const p=toNorm(ev),ax=$('axis').value==='v',c=ax?p.x:p.y;
+  if(Math.abs(c-$('pos').value/100)<.08){lineDrag=true;ov.setPointerCapture(ev.pointerId);ev.preventDefault()}});
+ov.addEventListener('pointermove',ev=>{if(!lineDrag)return;const p=toNorm(ev),c=$('axis').value==='v'?p.x:p.y;$('pos').value=Math.round(Math.min(95,Math.max(5,c*100)));$('pos').dispatchEvent(new Event('input'));if(!running)draw(performance.now())});
+ov.addEventListener('pointerup',()=>{if(lineDrag){lineDrag=false;toast('ตั้งเส้นนับที่ '+$('pos').value+'%')}});
+function setTA(){ov.style.touchAction=ov.classList.contains('draw')?'none':($('axis').value==='v'?'pan-y':'pan-x')}
+setTA();$('axis').addEventListener('input',setTA);$('bRoi').addEventListener('click',setTA);ov.addEventListener('pointerup',()=>setTimeout(setTA,0));
 ov.addEventListener('pointerdown',ev=>{if(!ov.classList.contains('draw'))return;ov.setPointerCapture(ev.pointerId);dragStart=toNorm(ev);drawing={...dragStart,w:0,h:0};if(!running)draw(performance.now())});
 ov.addEventListener('pointermove',ev=>{if(!dragStart)return;const p=toNorm(ev);drawing={x:Math.min(p.x,dragStart.x),y:Math.min(p.y,dragStart.y),w:Math.abs(p.x-dragStart.x),h:Math.abs(p.y-dragStart.y)};if(!running)draw(performance.now())});
 ov.addEventListener('pointerup',()=>{if(!dragStart)return;if(drawing.w>.05&&drawing.h>.05){roi=drawing;buildRoi();saveCfg();tracks=[];toast('ตั้งพื้นที่ตรวจจับแล้ว')}else toast('กรอบเล็กเกินไป ลองลากใหม่');dragStart=null;drawing=null;ov.classList.remove('draw');$('bRoi').classList.remove('on');$('bRoi').textContent='วาดพื้นที่ตรวจจับ';if(!running)draw(performance.now())});
@@ -683,14 +704,24 @@ $('bClear').onclick=()=>{
   saveAll();render();toast(`ลบ ${mine.length} รายการแล้ว ยอดล็อตนี้เริ่มที่ 0`);
 };
 let lotArm=0;
-$('bLot').onclick=()=>{
-  if(Date.now()-lotArm>3000){lotArm=Date.now();$('bLot').textContent='กดอีกครั้งเพื่อปิดล็อตนี้';setTimeout(()=>$('bLot').textContent='เริ่มล็อตใหม่',3000);return}
-  lotArm=0;$('bLot').textContent='เริ่มล็อตใหม่';
+function lotBtn(btn,label,confirmText){
+  if(Date.now()-lotArm>3000){lotArm=Date.now();btn.textContent=confirmText;setTimeout(()=>btn.textContent=label,3000);return}
+  lotArm=0;btn.textContent=label;
   if(lot.total>0){lots.push({name:lot.name,start:lot.start,end:Date.now(),total:lot.total,by:lot.by});if(lots.length>200)lots.shift();store.set('ps_lots',lots)}
   const m=lot.name.match(/^(.*?)(\d+)$/);lot={name:m?m[1]+(+m[2]+1):lot.name+' 2',start:Date.now(),total:0,by:{}};
   store.set('ps_lot',lot);recent=[];$('alTarget').classList.remove('on');render();
-  toast('เริ่ม '+lot.name+' แล้ว — กดชื่อล็อตด้านบนเพื่อเปลี่ยนชื่อ');
-};
+  toast('เริ่มนับใหม่จาก 0 แล้ว (ยอดเดิมเก็บไว้ในประวัติ)');
+}
+$('bLot').onclick=()=>lotBtn($('bLot'),'เริ่มล็อตใหม่','กดอีกครั้งเพื่อปิดล็อตนี้');
+$('bZero').onclick=()=>lotBtn($('bZero'),'เริ่มนับใหม่','กดอีกครั้งเพื่อเริ่มจาก 0');
+$('bUndo2').onclick=undo;
+const SND=[['num','เสียง: พูดจำนวน'],['beep','เสียง: บี๊บ'],['off','เสียง: ปิด'],['name','เสียง: พูดชื่อ+จำนวน']];
+function sndLabel(){const m=SND.find(x=>x[0]===$('snd').value);$('bSnd2').textContent=m?m[1]:'เสียง'}
+$('bSnd2').onclick=()=>{const i=SND.findIndex(x=>x[0]===$('snd').value);$('snd').value=SND[(i+1)%SND.length][0];saveCfg();sndLabel();if($('snd').value==='num')say('1');else if($('snd').value==='beep')tone(1250,60)};
+$('snd').addEventListener('input',sndLabel);sndLabel();
+let simple=cfg.simple!==false;
+function applyMode(){document.body.classList.toggle('simple',simple);$('bMode').textContent=simple?'ตั้งค่า':'โหมดง่าย';cfg.simple=simple;saveCfg();setTimeout(()=>draw(performance.now()),50)}
+$('bMode').onclick=()=>{simple=!simple;applyMode()};applyMode();
 $('lotLabel').style.cursor='pointer';$('lotLabel').title='กดเพื่อเปลี่ยนชื่อล็อต';
 $('lotLabel').onclick=()=>{const l=$('lotLabel');const inp=document.createElement('input');inp.type='text';inp.value=lot.name;inp.maxLength=40;l.replaceWith(inp);inp.focus();inp.select();
   let fin=false;const done=ok=>{if(fin)return;fin=true;const v=inp.value.trim();if(ok&&v&&v!==lot.name){for(const e of events)if(e.lot===lot.name)e.lot=v;lot.name=v;saveAll()}inp.replaceWith(l);render()};
